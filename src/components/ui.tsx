@@ -59,8 +59,17 @@ export function Badge({ children, className, title }: { children: ReactNode; cla
   );
 }
 
-export function Card({ children, className, as: As = "section" }: { children: ReactNode; className?: string; as?: "section" | "div" | "article" }) {
-  return <As className={cx("rounded-lg border border-slate-200 bg-white shadow-sm", className)}>{children}</As>;
+export function Card({
+  children,
+  className,
+  as: As = "section",
+  ...rest
+}: { children: ReactNode; className?: string; as?: "section" | "div" | "article"; "data-testid"?: string }) {
+  return (
+    <As className={cx("rounded-lg border border-slate-200 bg-white shadow-sm", className)} {...rest}>
+      {children}
+    </As>
+  );
 }
 
 export function Label({ children, htmlFor, hint }: { children: ReactNode; htmlFor?: string; hint?: ReactNode }) {

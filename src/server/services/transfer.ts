@@ -135,6 +135,12 @@ function buildBlocks(input: ImportBlock[] | undefined, drillsByKey: Map<string, 
       work: pick(b.work, base?.work ?? ""),
       rest: pick(b.rest, base?.rest ?? ""),
       links: pick(b.links, base?.links ?? []),
+      summary: pick(b.summary, base?.summary ?? ""),
+      diagram: pick(b.diagram, base?.diagram ?? ""),
+      imageId: base?.imageId ?? null,
+      themeId: base?.themeId ?? null,
+      categoryId: base?.categoryId ?? null,
+      done: null,
     } satisfies Block;
   });
 }

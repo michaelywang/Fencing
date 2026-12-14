@@ -13,6 +13,7 @@ export interface PrivateCarry {
   privateNotes?: string;
   completedNotes?: string;
   coachAssignments?: EventDoc["coachAssignments"];
+  anchor?: boolean;
   blocks?: Array<Pick<Block, "id" | "privateNotes" | "source" | "coach">>;
 }
 
@@ -44,7 +45,20 @@ export function publicToDoc(p: PublicEvent, opts: { locationId: string | null; c
     weaponSummaries: written as EventDoc["weaponSummaries"],
     coachAssignments: p.coachAssignments ? { ...p.coachAssignments } : carry.coachAssignments ?? { shared: "", foil: "", epee: "", saber: "" },
     levelNotes: { ...p.levelNotes },
-    meet: p.meet ? { ...p.meet } : null,
+    meet: p.meet
+      ? {
+          opponent: p.meet.opponent,
+          homeAway: p.meet.homeAway,
+          reportTime: p.meet.reportTime,
+          busDepart: p.meet.busDepart,
+          busReturn: p.meet.busReturn,
+          address: p.meet.address,
+          details: p.meet.details,
+          teams: p.meet.teams ?? "both",
+          officialNotes: p.meet.officialNotes ?? "",
+          officialUrl: p.meet.officialUrl ?? null,
+        }
+      : null,
     links: p.links.map((l) => ({ ...l })),
     blocks: p.blocks.map((b) => {
       const priv = privByBlock.get(b.id);
@@ -56,12 +70,19 @@ export function publicToDoc(p: PublicEvent, opts: { locationId: string | null; c
         cues: [...b.cues],
         variations: { ...b.variations },
         links: b.links.map((l) => ({ ...l })),
+        summary: b.summary ?? "",
+        diagram: b.diagram ?? "",
+        imageId: b.imageId ?? null,
+        themeId: b.themeId ?? null,
+        categoryId: b.categoryId ?? null,
+        done: null,
         // coach names are blank publicly when the team hides them — keep the track's own
         coach: b.coach || priv?.coach || "",
         privateNotes: priv?.privateNotes ?? "",
         source: priv?.source ?? null,
       };
     }),
+    anchor: carry.anchor ?? false,
     privateNotes: carry.privateNotes ?? "",
     completedNotes: carry.completedNotes ?? "",
   };

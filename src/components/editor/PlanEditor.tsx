@@ -49,6 +49,12 @@ export function emptyBlock(lane: Lane, start: number, duration = 15): Block {
     work: "",
     rest: "",
     links: [],
+    summary: "",
+    diagram: "",
+    imageId: null,
+    themeId: null,
+    categoryId: null,
+    done: null,
   };
 }
 

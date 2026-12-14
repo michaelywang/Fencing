@@ -47,6 +47,7 @@ export function docFromRecord(r: EventRecord): EventDoc {
     meet: r.meet,
     links: r.links,
     blocks: r.blocks,
+    anchor: r.anchor ?? false,
     privateNotes: r.privateNotes,
     completedNotes: r.completedNotes,
   };

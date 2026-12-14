@@ -1,0 +1,321 @@
+
+<div id="event-details-window" style="display:none;">
+    <div class="schoolContainer-statsAd">
+            </div>
+    <iframe id="lmIframe"  src="" width="650px" height="2000px" frameBorder="0" style="float:left; overflow:hidden; padding:0; margin:0 auto;"></iframe>
+    <!--<iframe id="lmAds" src="" width="350px" height="650px" frameBorder="0" style="float:left; overflow:hidden; padding:0; margin:0 auto;"></iframe>-->
+    <div style="float: left; width: 350px; margin-left: 18px;">
+                    <!--            -->
+        <div class="schoolContainer-advert sidebar-widget">
+                    </div>
+        <div class="schoolContainer-advert sidebar-widget">
+                    </div>
+    </div>
+    <div style="clear:both"></div>
+</div>
+<div class="calendar-grid-view" style="display:none;">    
+    <!--iframe id="calendarAds1" src="printviewnew.php" width="100%" height="550px" frameBorder="0" style="overflow:hidden; padding:0; margin:0 auto;"></iframe-->
+    <iframe id="scheduleView" name="scheduleView" width="100%" frameBorder="0"></iframe>
+</div>
+<div class="calendar-grid-full-view" style="display:none;">
+    <div style="text-align:center;">
+        <center>
+        <br/><br/>
+        <iframe id="calendarAdsTitle" src="" width="755" height="110" frameBorder="0" style="overflow:hidden; padding:0; margin:0 auto;"></iframe>
+        </center>
+            <a id="gridViewCal" href="/pages/schedule/full-calendar-print.php?team_slug=coed-fencing&month=11&year=2026" target="_blank" class="calendar-print-view fc-state-default">Print this view</a>
+        </div>
+    <input type="hidden" name="gridViewMonth" id="gridViewMonth" value="11">
+    <input type="hidden" name="gridViewYear" id="gridViewYear" value="2026">
+    <div id='full-calendar'></div>
+    <div style="text-align:center;">
+        <iframe id="calendarAds" src="" width="755" height="110" frameBorder="0" style="overflow:hidden; padding:0; margin:0 auto;"></iframe>
+    </div>
+</div>
+    <input type="hidden" name="page_index" id="page_index" value="">
+    <input type="hidden" name="per-page" id="per-page" value="100">
+    <input type="hidden" id="currentLevelId" value="">
+<!-- Entity Id: 2630 --><!-- Digitalsports Id: 2140683 -->
+<!-- Passed Time: 0-->
+<!-- Passed Time: 0-->
+<!-- Passed Time: 1--> 
+<input type="hidden" name="selectedType" id="selectedType" value="s">
+<input type="hidden" name="selectedLevelId" id="selectedLevelId" value="2037393">
+<input type="hidden" id="printTeamSlug" value="coed-fencing" />
+<div class="container schedule-container">
+    <div class="columns">
+        <!-- Gallery Pod and Widget-->
+        <div class="page-header" style="display:none">
+            <h3 class="title-header">
+                <div class="ani-dropdown drop"> 
+                     Coed Varsity Fencing                </div>
+            </h3>
+        </div>
+        <div class="page-header__actions grid12">
+            <div class="column6 hide-tablet">
+                <div class="button-group">
+                    <button id="buttonSchedule" class="week btn-fancy btn-lg active neutral-color-button" onclick="javascript:toggleScheduleType(1);">
+                        Schedule
+                    </button>
+                    <button id="buttonPractice" class="week btn-fancy btn-lg  neutral-color-button" onclick="javascript:toggleScheduleType(0);">
+                        Practice
+                    </button>
+                </div>
+            </div>
+            <div class="column6">
+                <div class="search right">
+                    <div class="inline-flex flex-wrap flex-space-between">
+                        <div class="show-tablet">
+                             <div class="button-group">
+                                <button id="buttonSchedule" class="week btn-fancy btn-lg active neutral-color-button" onclick="javascript:toggleScheduleType(1);">
+                                   Schedule
+                                </button>
+                                <button id="buttonPractice" class="week btn-fancy btn-lg  neutral-color-button" onclick="javascript:toggleScheduleType(0);">
+                                    Practice
+                                </button>
+                            </div>
+                        </div>
+                        <div>
+                                <button type="button" class="week btn-fancy primary-color-button" onclick="openSchedulePrint();">
+                                    <i class="fa fa-print"></i>  <span  class = "cal_button_text">Print</sapn>
+                                </button>
+                                <div id="ical-dialog" title="Copy Link" style="display: none;">
+        <p>Copy and Paste this link into your calendar.</p>
+        <p><span class="link"></span></p>
+        <p>
+            This calendar subscription is for personal user only.  Companies that wish to subscribe to calendar feeds should contact info@leagueminder.com.
+        </p>
+    </div>
+    <button onclick="getIcal(event)" class="week btn-fancy primary-color-button" href="javascript:void(0);" >
+        <i class="fa fa-calendar-plus-o" aria-hidden="true"></i>
+        <span  class = "cal_button_text">Add to Calendar</sapn>
+    </button>
+    <!--    <form action="/pages/icalTest.php" method="post" id="icalPostForm">
+        <input type="hidden" name="response" value="" />
+    </form>-->
+                        </div>
+                         <div class="inline-flex">
+                            <select class="year-filter styled" name="season" id="year-filter" onchange="javascript:onSeasonChange(this);">
+                                <option data-archieve-id='-1' value='2028'>2028-2029</option><option data-archieve-id='-1' value='2027'>2027-2028</option><option data-archieve-id='0' value='2026' selected>2026-2027</option><option data-archieve-id='-1' value='2025' >2025-2026</option><option data-archieve-id='19' value='2024' >2024-2025</option><option data-archieve-id='18' value='2023' >2023-2024</option><option data-archieve-id='17' value='2022' >2022-2023</option>                            </select>
+                        </div>
+                        <!--a href="printview.php" target="_blank"> Print View</a-->
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="schedule-pod-widget" class="block widget schedule_pod_widget_widget">
+            <div class="ds-card ds-card--inactive" role="group" compact="false">  <div class="ds-card__header">    <div class="ds-card__header-inner-top flex flex-row">      <div class="ds-card__header-inner-top-inner flex flex-row items-center flex-wrap full-w">        <div class="ds-card__header__team flex flex-wrap items-center">          <div class="ds-card__header__team-logo">            <a href="#" target="_blank">              <img src="https://leagueminder.digitalsports.com/lm/images/logo/Morris Knolls High School_1781875554.png?v=1797212515" width="60" height="60" />              <div class="ds-stamp ds-stamp--at flex shrink-0 items-center justify-center
+                                        s-stamp--size-small s-stamp--theme-light-theme
+                                        s-stamp--type-priority s-stamp--shape-circle
+                                        ds-card__header__stamp absolute bottom-0 right-0">
+                                        <span class="ds-stamp__text text-center s-text-small-bold">at</span>
+                                    </div>            </a>          </div>          <div class="ds-card__header__team-event-info w-full">            <div class="flex items-center gap-4 justify-center">              <strong class="theme-color s-text-paragraph-bold block"><a class="theme-color" href="https://digitalsports.com/team/id/2198166.aspx">Morris Knolls High School</a></strong>            </div>      <p class="text-theme-muted s-text-paragraph-small flex items-center muted">          <a href="https://www.google.com/maps/search/?api=1&query=Morris Knolls High School" 
+                                    target="_blank"  class="s-text-paragraph-small-underline" >
+                                    <i class="fa fa-map-marker"></i> Morris Knolls High School</a> </p>            <div class="badge badge-default m-t-5 ">Game</div>            <div class="badge badge-default m-t-5 "></div><br/><span class="add-event-info">(Rescheduled from 12-09-26)</span>          </div>        </div>        <div class="ds-card__header__game-score-time">          <p class="theme-color s-text-paragraph-bold">          </p>          <p class="s-text-paragraph-small-bold"><span>           <strong>Dec 9<span class="muted ml-1" style="font-size:14px; font-weight: normal;"> 
+                            (Wed)</span> </strong>
+                              <br><i class="fa fa-clock-o" aria-hidden="true"></i> 05:00 PM          </span></p>        </div>        <div class="ds-card__action-button">          <button class="btn-fancy btn-fancy-color btn-lg primary-color-button"
+                        onclick="window.open('/file/events/details.php?eid=7658830&sid=2630','_blank');">
+                        <i class="fa fa-info-circle"></i> Game Info
+                    </button>        </div>      </div>    </div>  </div></div><div class="ds-card ds-card--inactive" role="group" compact="false">  <div class="ds-card__header">    <div class="ds-card__header-inner-top flex flex-row">      <div class="ds-card__header-inner-top-inner flex flex-row items-center flex-wrap full-w">        <div class="ds-card__header__team flex flex-wrap items-center">          <div class="ds-card__header__team-logo">            <a href="#" target="_blank">              <img src="https://leagueminder.digitalsports.com/lm/images/logo/Montclair HS - Mounties_1774629012.png?v=1797212515" width="60" height="60" />              <div class="ds-stamp ds-stamp--at flex shrink-0 items-center justify-center
+                                        s-stamp--size-small s-stamp--theme-light-theme
+                                        s-stamp--type-priority s-stamp--shape-circle
+                                        ds-card__header__stamp absolute bottom-0 right-0">
+                                        <span class="ds-stamp__text text-center s-text-small-bold">at</span>
+                                    </div>            </a>          </div>          <div class="ds-card__header__team-event-info w-full">            <div class="flex items-center gap-4 justify-center">              <strong class="theme-color s-text-paragraph-bold block"><a class="theme-color" href="https://digitalsports.com/team/id/2140684.aspx">Montclair High School</a></strong>            </div>      <p class="text-theme-muted s-text-paragraph-small flex items-center muted">          <a href="https://www.google.com/maps/search/?api=1&query=George Ennis Annex - Montclair High School" 
+                                    target="_blank"  class="s-text-paragraph-small-underline" >
+                                    <i class="fa fa-map-marker"></i> George Ennis Annex - Montclair High School</a> </p>            <div class="badge badge-default m-t-5 ">Game</div>            <div class="badge badge-default m-t-5 "></div><br/><span class="add-event-info">(Rescheduled from 12-15-26)</span>          </div>        </div>        <div class="ds-card__header__game-score-time">          <p class="theme-color s-text-paragraph-bold">          </p>          <p class="s-text-paragraph-small-bold"><span>           <strong>Dec 15<span class="muted ml-1" style="font-size:14px; font-weight: normal;"> 
+                            (Tue)</span> </strong>
+                              <br><i class="fa fa-clock-o" aria-hidden="true"></i> 06:30 PM          </span></p>        </div>        <div class="ds-card__action-button">          <button class="btn-fancy btn-fancy-color btn-lg primary-color-button"
+                        onclick="window.open('/file/events/details.php?eid=7730291&sid=2630','_blank');">
+                        <i class="fa fa-info-circle"></i> Game Info
+                    </button>        </div>      </div>    </div>  </div></div><div class="ds-card ds-card--inactive" role="group" compact="false">  <div class="ds-card__header">    <div class="ds-card__header-inner-top flex flex-row">      <div class="ds-card__header-inner-top-inner flex flex-row items-center flex-wrap full-w">        <div class="ds-card__header__team flex flex-wrap items-center">          <div class="ds-card__header__team-logo">            <a href="#" target="_blank">              <img src="https://leagueminder.digitalsports.com/lm/images/logo/Montclair Kimberly HS - Cougars_1774629034.png?v=1797212515" width="60" height="60" />              <div class="ds-stamp ds-stamp--at flex shrink-0 items-center justify-center
+                                        s-stamp--size-small s-stamp--theme-light-theme
+                                        s-stamp--type-priority s-stamp--shape-circle
+                                        ds-card__header__stamp absolute bottom-0 right-0">
+                                        <span class="ds-stamp__text text-center s-text-small-bold">at</span>
+                                    </div>            </a>          </div>          <div class="ds-card__header__team-event-info w-full">            <div class="flex items-center gap-4 justify-center">              <strong class="theme-color s-text-paragraph-bold block"><a class="theme-color" href="https://digitalsports.com/team/id/2284332.aspx">Montclair Kimberley Academy</a></strong>            </div>      <p class="text-theme-muted s-text-paragraph-small flex items-center muted">          <a href="https://www.google.com/maps/search/?api=1&query=Lilov Fencing Academy" 
+                                    target="_blank"  class="s-text-paragraph-small-underline" >
+                                    <i class="fa fa-map-marker"></i> Lilov Fencing Academy</a> </p>            <div class="badge badge-default m-t-5 ">Game</div>            <div class="badge badge-default m-t-5 "></div>          </div>        </div>        <div class="ds-card__header__game-score-time">          <p class="theme-color s-text-paragraph-bold">          </p>          <p class="s-text-paragraph-small-bold"><span>           <strong>Dec 16<span class="muted ml-1" style="font-size:14px; font-weight: normal;"> 
+                            (Wed)</span> </strong>
+                              <br><i class="fa fa-clock-o" aria-hidden="true"></i> 04:30 PM          </span></p>        </div>        <div class="ds-card__action-button">          <button class="btn-fancy btn-fancy-color btn-lg primary-color-button"
+                        onclick="window.open('/file/events/details.php?eid=7769723&sid=2630','_blank');">
+                        <i class="fa fa-info-circle"></i> Game Info
+                    </button>        </div>      </div>    </div>  </div></div><div><div colspan=5><center><div class="ad-container--desktop">    <!-- /3788346/DigitalSports_Leaderboard_Platinum_Desktop -->
+<div id='div-gpt-ad-1783463222775-0' style='min-width: 728px; min-height: 90px;'>
+</div>
+    </div><div class="ad-container--mobile">    <!-- /3788346/DigitalSports_300x250_Platinum_1_Mobile -->
+<div id='div-gpt-ad-1783474155858-0' style='width: 100%; max-width: 300px; min-height: 250px; text-align: center; margin: 0 auto;'>
+</div>
+    </div></center></div></div><div class="ds-card ds-card--inactive" role="group" compact="false">  <div class="ds-card__header">    <div class="ds-card__header-inner-top flex flex-row">      <div class="ds-card__header-inner-top-inner flex flex-row items-center flex-wrap full-w">        <div class="ds-card__header__team flex flex-wrap items-center">          <div class="ds-card__header__team-logo">            <a href="#" target="_blank">              <img src="https://leagueminder.digitalsports.com/lm/images/logo/st benedicts prep logo edited and resized_1692266739.png?v=1797212515" width="60" height="60" />              <div class="ds-stamp ds-stamp--at flex shrink-0 items-center justify-center
+                                        s-stamp--size-small s-stamp--theme-light-theme
+                                        s-stamp--type-priority s-stamp--shape-circle
+                                        ds-card__header__stamp absolute bottom-0 right-0">
+                                        <span class="ds-stamp__text text-center s-text-small-bold">at</span>
+                                    </div>            </a>          </div>          <div class="ds-card__header__team-event-info w-full">            <div class="flex items-center gap-4 justify-center">              <strong class="theme-color s-text-paragraph-bold block"><a class="theme-color" href="https://digitalsports.com/team/id/1826023.aspx">St. Benedict&apos;s Prep School</a></strong>            </div>      <p class="text-theme-muted s-text-paragraph-small flex items-center muted">          <a href="https://www.google.com/maps/search/?api=1&query=Saint Benedicts Prep School" 
+                                    target="_blank"  class="s-text-paragraph-small-underline" >
+                                    <i class="fa fa-map-marker"></i> Saint Benedicts Prep School</a> </p>            <div class="badge badge-default m-t-5 ">Game</div>            <div class="badge badge-default m-t-5 "></div><br/><span class="add-event-info">(Rescheduled from 12-16-26)</span>          </div>        </div>        <div class="ds-card__header__game-score-time">          <p class="theme-color s-text-paragraph-bold">          </p>          <p class="s-text-paragraph-small-bold"><span>           <strong>Dec 21<span class="muted ml-1" style="font-size:14px; font-weight: normal;"> 
+                            (Mon)</span> </strong>
+                              <br><i class="fa fa-clock-o" aria-hidden="true"></i> 05:00 PM          </span></p>        </div>        <div class="ds-card__action-button">          <button class="btn-fancy btn-fancy-color btn-lg primary-color-button"
+                        onclick="window.open('/file/events/details.php?eid=7613804&sid=2630','_blank');">
+                        <i class="fa fa-info-circle"></i> Game Info
+                    </button>        </div>      </div>    </div>  </div></div><div class="ds-card ds-card--inactive" role="group" compact="false">  <div class="ds-card__header">    <div class="ds-card__header-inner-top flex flex-row">      <div class="ds-card__header-inner-top-inner flex flex-row items-center flex-wrap full-w">        <div class="ds-card__header__team flex flex-wrap items-center">          <div class="ds-card__header__team-logo">            <a href="#" target="_blank">              <img src="https://leagueminder.digitalsports.com/lm/images/logo/Morris Catholic Logo_1781875481.png?v=1797212515" width="60" height="60" />              <div class="ds-stamp ds-stamp--at flex shrink-0 items-center justify-center
+                                        s-stamp--size-small s-stamp--theme-light-theme
+                                        s-stamp--type-priority s-stamp--shape-circle
+                                        ds-card__header__stamp absolute bottom-0 right-0">
+                                        <span class="ds-stamp__text text-center s-text-small-bold">at</span>
+                                    </div>            </a>          </div>          <div class="ds-card__header__team-event-info w-full">            <div class="flex items-center gap-4 justify-center">              <strong class="theme-color s-text-paragraph-bold block"><a class="theme-color" href="https://digitalsports.com/team/id/2198164.aspx">Morris Catholic High School</a></strong>            </div>      <p class="text-theme-muted s-text-paragraph-small flex items-center muted">          <a href="https://www.google.com/maps/search/?api=1&query=Morris Catholic Cafeteria" 
+                                    target="_blank"  class="s-text-paragraph-small-underline" >
+                                    <i class="fa fa-map-marker"></i> Morris Catholic Cafeteria</a> </p>            <div class="badge badge-default m-t-5 ">Game</div>            <div class="badge badge-default m-t-5 "></div>          </div>        </div>        <div class="ds-card__header__game-score-time">          <p class="theme-color s-text-paragraph-bold">          </p>          <p class="s-text-paragraph-small-bold"><span>           <strong>Dec 22<span class="muted ml-1" style="font-size:14px; font-weight: normal;"> 
+                            (Tue)</span> </strong>
+                              <br><i class="fa fa-clock-o" aria-hidden="true"></i> 06:00 PM          </span></p>        </div>        <div class="ds-card__action-button">          <button class="btn-fancy btn-fancy-color btn-lg primary-color-button"
+                        onclick="window.open('/file/events/details.php?eid=7704009&sid=2630','_blank');">
+                        <i class="fa fa-info-circle"></i> Game Info
+                    </button>        </div>      </div>    </div>  </div></div><div class="ds-card " role="group" compact="false">  <div class="ds-card__header">    <div class="ds-card__header-inner-top flex flex-row">      <div class="ds-card__header-inner-top-inner flex flex-row items-center flex-wrap full-w">        <div class="ds-card__header__team flex flex-wrap items-center">          <div class="ds-card__header__team-logo">            <a href="#" target="_blank">              <img src="https://leagueminder.digitalsports.com/lm/images/logo/West Morris Mendham High School_1781876211.png?v=1797212515" width="60" height="60" />              <div class="ds-stamp ds-stamp--vs flex shrink-0 items-center justify-center
+                                        s-stamp--size-small s-stamp--theme-light-theme
+                                        s-stamp--type-priority s-stamp--shape-circle
+                                        ds-card__header__stamp absolute bottom-0 right-0">
+                                        <span class="ds-stamp__text text-center s-text-small-bold">vs</span>
+                                    </div>            </a>          </div>          <div class="ds-card__header__team-event-info w-full">            <div class="flex items-center gap-4 justify-center">              <strong class="theme-color s-text-paragraph-bold block"><a class="theme-color" href="https://digitalsports.com/team/id/2282966.aspx">West Morris Mendham High School</a></strong>            </div>      <p class="text-theme-muted s-text-paragraph-small flex items-center muted">          <a href="https://www.google.com/maps/search/?api=1&query=Governor Livingston High School - Red Gym" 
+                                    target="_blank"  class="s-text-paragraph-small-underline" >
+                                    <i class="fa fa-map-marker"></i> Governor Livingston High School - Red Gym</a> </p>            <div class="badge badge-default m-t-5 ">Game</div>            <div class="badge badge-default m-t-5 "></div>          </div>        </div>        <div class="ds-card__header__game-score-time">          <p class="theme-color s-text-paragraph-bold">          </p>          <p class="s-text-paragraph-small-bold"><span>           <strong>Jan 4<span class="muted ml-1" style="font-size:14px; font-weight: normal;"> 
+                            (Mon)</span> </strong>
+                              <br><i class="fa fa-clock-o" aria-hidden="true"></i> 06:00 PM          </span></p>        </div>        <div class="ds-card__action-button">          <button class="btn-fancy btn-fancy-color btn-lg primary-color-button"
+                        onclick="window.open('/file/events/details.php?eid=7754266&sid=2630','_blank');">
+                        <i class="fa fa-info-circle"></i> Game Info
+                    </button>        </div>      </div>    </div>  </div></div>  <div class="ds-tournament-container">  <div class="ds-tournament-container__header">Fantastic Friday  </div><div class="ds-card " role="group" compact="false">  <div class="ds-card__header">    <div class="ds-card__header-inner-top flex flex-row">      <div class="ds-card__header-inner-top-inner flex flex-row items-center flex-wrap full-w">        <div class="ds-card__header__team flex flex-wrap items-center">          <div class="ds-card__header__team-logo">            <a href="#" target="_blank">              <img src="https://leagueminder.digitalsports.com/lm/images/logo/Mcnair Academy - Cougars_1774617325.png?v=1797212515" width="60" height="60" />              <div class="ds-stamp ds-stamp--vs flex shrink-0 items-center justify-center
+                                        s-stamp--size-small s-stamp--theme-light-theme
+                                        s-stamp--type-priority s-stamp--shape-circle
+                                        ds-card__header__stamp absolute bottom-0 right-0">
+                                        <span class="ds-stamp__text text-center s-text-small-bold">vs</span>
+                                    </div>            </a>          </div>          <div class="ds-card__header__team-event-info w-full">            <div class="flex items-center gap-4 justify-center">              <strong class="theme-color s-text-paragraph-bold block"><a class="theme-color" href="https://digitalsports.com/team/id/2140682.aspx">McNair Academy</a></strong>            </div>      <p class="text-theme-muted s-text-paragraph-small flex items-center muted">          <a href="https://www.google.com/maps/search/?api=1&query=Governor Livingston High School - Red Gym" 
+                                    target="_blank"  class="s-text-paragraph-small-underline" >
+                                    <i class="fa fa-map-marker"></i> Governor Livingston High School - Red Gym</a> </p>            <div class="badge badge-default m-t-5 ">Game</div>            <div class="badge badge-default m-t-5 "></div>          </div>        </div>        <div class="ds-card__header__game-score-time">          <p class="theme-color s-text-paragraph-bold">          </p>          <p class="s-text-paragraph-small-bold"><span>           <strong>Jan 8<span class="muted ml-1" style="font-size:14px; font-weight: normal;"> 
+                            (Fri)</span> </strong>
+                              <br><i class="fa fa-clock-o" aria-hidden="true"></i> 06:00 PM          </span></p>        </div>        <div class="ds-card__action-button">          <button class="btn-fancy btn-fancy-color btn-lg primary-color-button"
+                        onclick="window.open('/file/events/details.php?eid=7708450&sid=2630','_blank');">
+                        <i class="fa fa-info-circle"></i> Game Info
+                    </button>        </div>      </div>    </div>  </div></div>  </div><div class="ds-card ds-card--inactive" role="group" compact="false">  <div class="ds-card__header">    <div class="ds-card__header-inner-top flex flex-row">      <div class="ds-card__header-inner-top-inner flex flex-row items-center flex-wrap full-w">        <div class="ds-card__header__team flex flex-wrap items-center">          <div class="ds-card__header__team-logo">            <a href="#" target="_blank">              <img src="https://leagueminder.digitalsports.com/lm/images/logo/Millburn HS - Millers_1774963309.png?v=1797212515" width="60" height="60" />              <div class="ds-stamp ds-stamp--at flex shrink-0 items-center justify-center
+                                        s-stamp--size-small s-stamp--theme-light-theme
+                                        s-stamp--type-priority s-stamp--shape-circle
+                                        ds-card__header__stamp absolute bottom-0 right-0">
+                                        <span class="ds-stamp__text text-center s-text-small-bold">at</span>
+                                    </div>            </a>          </div>          <div class="ds-card__header__team-event-info w-full">            <div class="flex items-center gap-4 justify-center">              <strong class="theme-color s-text-paragraph-bold block"><a class="theme-color" href="https://digitalsports.com/team/id/2140687.aspx">Millburn High School</a></strong>            </div>      <p class="text-theme-muted s-text-paragraph-small flex items-center muted">          <a href="https://www.google.com/maps/search/?api=1&query=Milburn High School" 
+                                    target="_blank"  class="s-text-paragraph-small-underline" >
+                                    <i class="fa fa-map-marker"></i> Milburn High School</a> </p>            <div class="badge badge-default m-t-5 ">Game</div>            <div class="badge badge-default m-t-5 "></div>          </div>        </div>        <div class="ds-card__header__game-score-time">          <p class="theme-color s-text-paragraph-bold">          </p>          <p class="s-text-paragraph-small-bold"><span>           <strong>Jan 11<span class="muted ml-1" style="font-size:14px; font-weight: normal;"> 
+                            (Mon)</span> </strong>
+                              <br><i class="fa fa-clock-o" aria-hidden="true"></i> 06:30 PM          </span></p>        </div>        <div class="ds-card__action-button">          <button class="btn-fancy btn-fancy-color btn-lg primary-color-button"
+                        onclick="window.open('/file/events/details.php?eid=7796040&sid=2630','_blank');">
+                        <i class="fa fa-info-circle"></i> Game Info
+                    </button>        </div>      </div>    </div>  </div></div><div class="ds-card ds-card--inactive" role="group" compact="false">  <div class="ds-card__header">    <div class="ds-card__header-inner-top flex flex-row">      <div class="ds-card__header-inner-top-inner flex flex-row items-center flex-wrap full-w">        <div class="ds-card__header__team flex flex-wrap items-center">          <div class="ds-card__header__team-logo">            <a href="#" target="_blank">              <img src="https://leagueminder.digitalsports.com/lm/images/logo/West Orange High School - Mountaineers_1774629528.png?v=1797212516" width="60" height="60" />              <div class="ds-stamp ds-stamp--at flex shrink-0 items-center justify-center
+                                        s-stamp--size-small s-stamp--theme-light-theme
+                                        s-stamp--type-priority s-stamp--shape-circle
+                                        ds-card__header__stamp absolute bottom-0 right-0">
+                                        <span class="ds-stamp__text text-center s-text-small-bold">at</span>
+                                    </div>            </a>          </div>          <div class="ds-card__header__team-event-info w-full">            <div class="flex items-center gap-4 justify-center">              <strong class="theme-color s-text-paragraph-bold block"><a class="theme-color" href="https://digitalsports.com/team/id/2159644.aspx">West Orange High School</a></strong>            </div>      <p class="text-theme-muted s-text-paragraph-small flex items-center muted">          <a href="https://www.google.com/maps/search/?api=1&query=West Orange High School" 
+                                    target="_blank"  class="s-text-paragraph-small-underline" >
+                                    <i class="fa fa-map-marker"></i> West Orange High School</a> </p>            <div class="badge badge-default m-t-5 ">Game</div>            <div class="badge badge-default m-t-5 "></div>          </div>        </div>        <div class="ds-card__header__game-score-time">          <p class="theme-color s-text-paragraph-bold">          </p>          <p class="s-text-paragraph-small-bold"><span>           <strong>Jan 14<span class="muted ml-1" style="font-size:14px; font-weight: normal;"> 
+                            (Thu)</span> </strong>
+                              <br><i class="fa fa-clock-o" aria-hidden="true"></i> 05:00 PM          </span></p>        </div>        <div class="ds-card__action-button">          <button class="btn-fancy btn-fancy-color btn-lg primary-color-button"
+                        onclick="window.open('/file/events/details.php?eid=7655330&sid=2630','_blank');">
+                        <i class="fa fa-info-circle"></i> Game Info
+                    </button>        </div>      </div>    </div>  </div></div>  <div class="ds-tournament-container">  <div class="ds-tournament-container__header">Cetrulo Tournament (Boys)  </div><div class="ds-card ds-card--inactive" role="group" compact="false">  <div class="ds-card__header">    <div class="ds-card__header-inner-top flex flex-row">      <div class="ds-card__header-inner-top-inner flex flex-row items-center flex-wrap full-w">        <div class="ds-card__header__team flex flex-wrap items-center">          <div class="ds-card__header__team-logo">            <a href="#" target="_blank">              <img src="https://digitalsports.com/assets/images/school-logos/t.png?v=1" width="60" height="60" />              <div class="ds-stamp ds-stamp--at flex shrink-0 items-center justify-center
+                                        s-stamp--size-small s-stamp--theme-light-theme
+                                        s-stamp--type-priority s-stamp--shape-circle
+                                        ds-card__header__stamp absolute bottom-0 right-0">
+                                        <span class="ds-stamp__text text-center s-text-small-bold">at</span>
+                                    </div>            </a>          </div>          <div class="ds-card__header__team-event-info w-full">            <div class="flex items-center gap-4 justify-center">              <strong class="theme-color s-text-paragraph-bold block"><a class="theme-color" href="https://digitalsports.com/team/id/2288687.aspx">TBA NJ</a></strong>            </div>      <p class="text-theme-muted s-text-paragraph-small flex items-center muted">          <a href="https://www.google.com/maps/search/?api=1&query=Drew University" 
+                                    target="_blank"  class="s-text-paragraph-small-underline" >
+                                    <i class="fa fa-map-marker"></i> Drew University</a> </p>            <div class="badge badge-default m-t-5 ">Game</div>            <div class="badge badge-default m-t-5 "></div>          </div>        </div>        <div class="ds-card__header__game-score-time">          <p class="theme-color s-text-paragraph-bold">          </p>          <p class="s-text-paragraph-small-bold"><span>           <strong>Jan 16<span class="muted ml-1" style="font-size:14px; font-weight: normal;"> 
+                            (Sat)</span> </strong>
+                              <br><i class="fa fa-clock-o" aria-hidden="true"></i> 08:00 AM          </span></p>        </div>        <div class="ds-card__action-button">          <button class="btn-fancy btn-fancy-color btn-lg primary-color-button"
+                        onclick="window.open('/file/events/details.php?eid=7824349&sid=2630','_blank');">
+                        <i class="fa fa-info-circle"></i> Game Info
+                    </button>        </div>      </div>    </div>  </div></div>  </div>  <div class="ds-tournament-container">  <div class="ds-tournament-container__header">Santelli Tournament (Girls)  </div><div class="ds-card ds-card--inactive" role="group" compact="false">  <div class="ds-card__header">    <div class="ds-card__header-inner-top flex flex-row">      <div class="ds-card__header-inner-top-inner flex flex-row items-center flex-wrap full-w">        <div class="ds-card__header__team flex flex-wrap items-center">          <div class="ds-card__header__team-logo">            <a href="#" target="_blank">              <img src="https://digitalsports.com/assets/images/school-logos/t.png?v=1" width="60" height="60" />              <div class="ds-stamp ds-stamp--at flex shrink-0 items-center justify-center
+                                        s-stamp--size-small s-stamp--theme-light-theme
+                                        s-stamp--type-priority s-stamp--shape-circle
+                                        ds-card__header__stamp absolute bottom-0 right-0">
+                                        <span class="ds-stamp__text text-center s-text-small-bold">at</span>
+                                    </div>            </a>          </div>          <div class="ds-card__header__team-event-info w-full">            <div class="flex items-center gap-4 justify-center">              <strong class="theme-color s-text-paragraph-bold block"><a class="theme-color" href="https://digitalsports.com/team/id/2288687.aspx">TBA NJ</a></strong>            </div>      <p class="text-theme-muted s-text-paragraph-small flex items-center muted">          <a href="https://www.google.com/maps/search/?api=1&query=Drew University" 
+                                    target="_blank"  class="s-text-paragraph-small-underline" >
+                                    <i class="fa fa-map-marker"></i> Drew University</a> </p>            <div class="badge badge-default m-t-5 ">Game</div>            <div class="badge badge-default m-t-5 "></div>          </div>        </div>        <div class="ds-card__header__game-score-time">          <p class="theme-color s-text-paragraph-bold">          </p>          <p class="s-text-paragraph-small-bold"><span>           <strong>Jan 17<span class="muted ml-1" style="font-size:14px; font-weight: normal;"> 
+                            (Sun)</span> </strong>
+                              <br><i class="fa fa-clock-o" aria-hidden="true"></i> 08:00 AM          </span></p>        </div>        <div class="ds-card__action-button">          <button class="btn-fancy btn-fancy-color btn-lg primary-color-button"
+                        onclick="window.open('/file/events/details.php?eid=7824365&sid=2630','_blank');">
+                        <i class="fa fa-info-circle"></i> Game Info
+                    </button>        </div>      </div>    </div>  </div></div>  </div><div class="ds-card ds-card--inactive" role="group" compact="false">  <div class="ds-card__header">    <div class="ds-card__header-inner-top flex flex-row">      <div class="ds-card__header-inner-top-inner flex flex-row items-center flex-wrap full-w">        <div class="ds-card__header__team flex flex-wrap items-center">          <div class="ds-card__header__team-logo">            <a href="#" target="_blank">              <img src="https://leagueminder.digitalsports.com/lm/images/logo/Newark Academy - Minutemen_1774629083.png?v=1797212516" width="60" height="60" />              <div class="ds-stamp ds-stamp--at flex shrink-0 items-center justify-center
+                                        s-stamp--size-small s-stamp--theme-light-theme
+                                        s-stamp--type-priority s-stamp--shape-circle
+                                        ds-card__header__stamp absolute bottom-0 right-0">
+                                        <span class="ds-stamp__text text-center s-text-small-bold">at</span>
+                                    </div>            </a>          </div>          <div class="ds-card__header__team-event-info w-full">            <div class="flex items-center gap-4 justify-center">              <strong class="theme-color s-text-paragraph-bold block"><a class="theme-color" href="https://digitalsports.com/team/id/2142644.aspx">Newark Academy</a></strong>            </div>      <p class="text-theme-muted s-text-paragraph-small flex items-center muted">          <a href="https://www.google.com/maps/search/?api=1&query=Cetrulo Family Center" 
+                                    target="_blank"  class="s-text-paragraph-small-underline" >
+                                    <i class="fa fa-map-marker"></i> Cetrulo Family Center</a> </p>            <div class="badge badge-default m-t-5 ">Game</div>            <div class="badge badge-default m-t-5 "></div><br/><span class="add-event-info">(Rescheduled from 01-18-27)</span>          </div>        </div>        <div class="ds-card__header__game-score-time">          <p class="theme-color s-text-paragraph-bold">          </p>          <p class="s-text-paragraph-small-bold"><span>           <strong>Jan 19<span class="muted ml-1" style="font-size:14px; font-weight: normal;"> 
+                            (Tue)</span> </strong>
+                              <br><i class="fa fa-clock-o" aria-hidden="true"></i> 04:30 PM          </span></p>        </div>        <div class="ds-card__action-button">          <button class="btn-fancy btn-fancy-color btn-lg primary-color-button"
+                        onclick="window.open('/file/events/details.php?eid=7613818&sid=2630','_blank');">
+                        <i class="fa fa-info-circle"></i> Game Info
+                    </button>        </div>      </div>    </div>  </div></div><div class="ds-card " role="group" compact="false">  <div class="ds-card__header">    <div class="ds-card__header-inner-top flex flex-row">      <div class="ds-card__header-inner-top-inner flex flex-row items-center flex-wrap full-w">        <div class="ds-card__header__team flex flex-wrap items-center">          <div class="ds-card__header__team-logo">            <a href="#" target="_blank">              <img src="https://leagueminder.digitalsports.com/lm/images/logo/West Essex - Kights_1774629509.png?v=1797212516" width="60" height="60" />              <div class="ds-stamp ds-stamp--vs flex shrink-0 items-center justify-center
+                                        s-stamp--size-small s-stamp--theme-light-theme
+                                        s-stamp--type-priority s-stamp--shape-circle
+                                        ds-card__header__stamp absolute bottom-0 right-0">
+                                        <span class="ds-stamp__text text-center s-text-small-bold">vs</span>
+                                    </div>            </a>          </div>          <div class="ds-card__header__team-event-info w-full">            <div class="flex items-center gap-4 justify-center">              <strong class="theme-color s-text-paragraph-bold block"><a class="theme-color" href="https://digitalsports.com/team/id/2159631.aspx">West Essex High School</a></strong>            </div>      <p class="text-theme-muted s-text-paragraph-small flex items-center muted">          <a href="https://www.google.com/maps/search/?api=1&query=Governor Livingston High School - Red Gym" 
+                                    target="_blank"  class="s-text-paragraph-small-underline" >
+                                    <i class="fa fa-map-marker"></i> Governor Livingston High School - Red Gym</a> </p>            <div class="badge badge-default m-t-5 ">Game</div>            <div class="badge badge-default m-t-5 "></div>          </div>        </div>        <div class="ds-card__header__game-score-time">          <p class="theme-color s-text-paragraph-bold">          </p>          <p class="s-text-paragraph-small-bold"><span>           <strong>Jan 27<span class="muted ml-1" style="font-size:14px; font-weight: normal;"> 
+                            (Wed)</span> </strong>
+                              <br><i class="fa fa-clock-o" aria-hidden="true"></i> 06:00 PM          </span></p>        </div>        <div class="ds-card__action-button">          <button class="btn-fancy btn-fancy-color btn-lg primary-color-button"
+                        onclick="window.open('/file/events/details.php?eid=7613822&sid=2630','_blank');">
+                        <i class="fa fa-info-circle"></i> Game Info
+                    </button>        </div>      </div>    </div>  </div></div>  <div class="ds-tournament-container">  <div class="ds-tournament-container__header">Mountaineer Fencing Invitational  </div><div class="ds-card ds-card--inactive" role="group" compact="false">  <div class="ds-card__header">    <div class="ds-card__header-inner-top flex flex-row">      <div class="ds-card__header-inner-top-inner flex flex-row items-center flex-wrap full-w">        <div class="ds-card__header__team flex flex-wrap items-center">          <div class="ds-card__header__team-logo">            <a href="#" target="_blank">              <img src="https://leagueminder.digitalsports.com/lm/images/logo/Bernards_1781187966.png?v=1797212516" width="60" height="60" />              <div class="ds-stamp ds-stamp--at flex shrink-0 items-center justify-center
+                                        s-stamp--size-small s-stamp--theme-light-theme
+                                        s-stamp--type-priority s-stamp--shape-circle
+                                        ds-card__header__stamp absolute bottom-0 right-0">
+                                        <span class="ds-stamp__text text-center s-text-small-bold">at</span>
+                                    </div>            </a>          </div>          <div class="ds-card__header__team-event-info w-full">            <div class="flex items-center gap-4 justify-center">              <strong class="theme-color s-text-paragraph-bold block"><a class="theme-color" href="https://digitalsports.com/team/id/2046141.aspx">Bernards High School</a></strong>            </div>      <p class="text-theme-muted s-text-paragraph-small flex items-center muted">          <a href="https://www.google.com/maps/search/?api=1&query=Bernards High School" 
+                                    target="_blank"  class="s-text-paragraph-small-underline" >
+                                    <i class="fa fa-map-marker"></i> Bernards High School</a> </p>            <div class="badge badge-default m-t-5 ">Game</div>            <div class="badge badge-default m-t-5 "></div>          </div>        </div>        <div class="ds-card__header__game-score-time">          <p class="theme-color s-text-paragraph-bold">          </p>          <p class="s-text-paragraph-small-bold"><span>           <strong>Jan 30<span class="muted ml-1" style="font-size:14px; font-weight: normal;"> 
+                            (Sat)</span> </strong>
+                              <br><i class="fa fa-clock-o" aria-hidden="true"></i> 08:30 AM          </span></p>        </div>        <div class="ds-card__action-button">          <button class="btn-fancy btn-fancy-color btn-lg primary-color-button"
+                        onclick="window.open('/file/events/details.php?eid=7732340&sid=2630','_blank');">
+                        <i class="fa fa-info-circle"></i> Game Info
+                    </button>        </div>      </div>    </div>  </div></div>  </div><div class="ds-card " role="group" compact="false">  <div class="ds-card__header">    <div class="ds-card__header-inner-top flex flex-row">      <div class="ds-card__header-inner-top-inner flex flex-row items-center flex-wrap full-w">        <div class="ds-card__header__team flex flex-wrap items-center">          <div class="ds-card__header__team-logo">            <a href="#" target="_blank">              <img src="https://leagueminder.digitalsports.com/lm/images/logo/Livingston HS - Lancers_1785244089.png?v=1797212516" width="60" height="60" />              <div class="ds-stamp ds-stamp--vs flex shrink-0 items-center justify-center
+                                        s-stamp--size-small s-stamp--theme-light-theme
+                                        s-stamp--type-priority s-stamp--shape-circle
+                                        ds-card__header__stamp absolute bottom-0 right-0">
+                                        <span class="ds-stamp__text text-center s-text-small-bold">vs</span>
+                                    </div>            </a>          </div>          <div class="ds-card__header__team-event-info w-full">            <div class="flex items-center gap-4 justify-center">              <strong class="theme-color s-text-paragraph-bold block"><a class="theme-color" href="https://digitalsports.com/team/id/2159630.aspx">Livingston High School</a></strong>            </div>      <p class="text-theme-muted s-text-paragraph-small flex items-center muted">          <a href="https://www.google.com/maps/search/?api=1&query=Governor Livingston High School - Red Gym" 
+                                    target="_blank"  class="s-text-paragraph-small-underline" >
+                                    <i class="fa fa-map-marker"></i> Governor Livingston High School - Red Gym</a> </p>            <div class="badge badge-default m-t-5 ">Game</div>            <div class="badge badge-default m-t-5 "></div>          </div>        </div>        <div class="ds-card__header__game-score-time">          <p class="theme-color s-text-paragraph-bold">          </p>          <p class="s-text-paragraph-small-bold"><span>           <strong>Feb 1<span class="muted ml-1" style="font-size:14px; font-weight: normal;"> 
+                            (Mon)</span> </strong>
+                              <br><i class="fa fa-clock-o" aria-hidden="true"></i> 06:30 PM          </span></p>        </div>        <div class="ds-card__action-button">          <button class="btn-fancy btn-fancy-color btn-lg primary-color-button"
+                        onclick="window.open('/file/events/details.php?eid=7613826&sid=2630','_blank');">
+                        <i class="fa fa-info-circle"></i> Game Info
+                    </button>        </div>      </div>    </div>  </div></div><div class="ds-card " role="group" compact="false">  <div class="ds-card__header">    <div class="ds-card__header-inner-top flex flex-row">      <div class="ds-card__header-inner-top-inner flex flex-row items-center flex-wrap full-w">        <div class="ds-card__header__team flex flex-wrap items-center">          <div class="ds-card__header__team-logo">            <a href="#" target="_blank">              <img src="https://leagueminder.digitalsports.com/lm/images/logo/Columbia High School - Cougars_1774628643.png?v=1797212516" width="60" height="60" />              <div class="ds-stamp ds-stamp--vs flex shrink-0 items-center justify-center
+                                        s-stamp--size-small s-stamp--theme-light-theme
+                                        s-stamp--type-priority s-stamp--shape-circle
+                                        ds-card__header__stamp absolute bottom-0 right-0">
+                                        <span class="ds-stamp__text text-center s-text-small-bold">vs</span>
+                                    </div>            </a>          </div>          <div class="ds-card__header__team-event-info w-full">            <div class="flex items-center gap-4 justify-center">              <strong class="theme-color s-text-paragraph-bold block"><a class="theme-color" href="https://digitalsports.com/team/id/2140693.aspx">Columbia High School</a></strong>            </div>      <p class="text-theme-muted s-text-paragraph-small flex items-center muted">          <a href="https://www.google.com/maps/search/?api=1&query=Governor Livingston High School - Red Gym" 
+                                    target="_blank"  class="s-text-paragraph-small-underline" >
+                                    <i class="fa fa-map-marker"></i> Governor Livingston High School - Red Gym</a> </p>            <div class="badge badge-default m-t-5 ">Game</div>            <div class="badge badge-default m-t-5 "></div>          </div>        </div>        <div class="ds-card__header__game-score-time">          <p class="theme-color s-text-paragraph-bold">          </p>          <p class="s-text-paragraph-small-bold"><span>           <strong>Feb 3<span class="muted ml-1" style="font-size:14px; font-weight: normal;"> 
+                            (Wed)</span> </strong>
+                              <br><i class="fa fa-clock-o" aria-hidden="true"></i> 06:30 PM          </span></p>        </div>        <div class="ds-card__action-button">          <button class="btn-fancy btn-fancy-color btn-lg primary-color-button"
+                        onclick="window.open('/file/events/details.php?eid=7613827&sid=2630','_blank');">
+                        <i class="fa fa-info-circle"></i> Game Info
+                    </button>        </div>      </div>    </div>  </div></div><div class="ds-card " role="group" compact="false">  <div class="ds-card__header">    <div class="ds-card__header-inner-top flex flex-row">      <div class="ds-card__header-inner-top-inner flex flex-row items-center flex-wrap full-w">        <div class="ds-card__header__team flex flex-wrap items-center">          <div class="ds-card__header__team-logo">            <a href="#" target="_blank">              <img src="https://leagueminder.digitalsports.com/lm/images/logo/Navy Transparent II_1774349562.png?v=1797212516" width="60" height="60" />              <div class="ds-stamp ds-stamp--vs flex shrink-0 items-center justify-center
+                                        s-stamp--size-small s-stamp--theme-light-theme
+                                        s-stamp--type-priority s-stamp--shape-circle
+                                        ds-card__header__stamp absolute bottom-0 right-0">
+                                        <span class="ds-stamp__text text-center s-text-small-bold">vs</span>
+                                    </div>            </a>          </div>          <div class="ds-card__header__team-event-info w-full">            <div class="flex items-center gap-4 justify-center">              <strong class="theme-color s-text-paragraph-bold block"><a class="theme-color" href="https://digitalsports.com/team/id/2198168.aspx">Randolph High School</a></strong>            </div>      <p class="text-theme-muted s-text-paragraph-small flex items-center muted">          <a href="https://www.google.com/maps/search/?api=1&query=Governor Livingston High School - Red Gym" 
+                                    target="_blank"  class="s-text-paragraph-small-underline" >
+                                    <i class="fa fa-map-marker"></i> Governor Livingston High School - Red Gym</a> </p>            <div class="badge badge-default m-t-5 ">Game</div>            <div class="badge badge-default m-t-5 "></div>          </div>        </div>        <div class="ds-card__header__game-score-time">          <p class="theme-color s-text-paragraph-bold">          </p>          <p class="s-text-paragraph-small-bold"><span>           <strong>Feb 5<span class="muted ml-1" style="font-size:14px; font-weight: normal;"> 
+                            (Fri)</span> </strong>
+                              <br><i class="fa fa-clock-o" aria-hidden="true"></i> 06:00 PM          </span></p>        </div>        <div class="ds-card__action-button">          <button class="btn-fancy btn-fancy-color btn-lg primary-color-button"
+                        onclick="window.open('/file/events/details.php?eid=7704067&sid=2630','_blank');">
+                        <i class="fa fa-info-circle"></i> Game Info
+                    </button>        </div>      </div>    </div>  </div></div>            
+            </div>
+    <!-- END Gallery Pod -->
+</div>
+</div>

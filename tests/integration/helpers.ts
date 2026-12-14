@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/server/db";
 import { seasons, tracks, users } from "@/server/db/schema";
@@ -7,6 +9,13 @@ import type { SessionUser } from "@/server/auth/sessions";
 export const CMS_ID = "8d0c6a2e-5b1f-4f57-9a3c-0f3c8a1e2b01";
 export const GL_ID = "8d0c6a2e-5b1f-4f57-9a3c-0f3c8a1e2b02";
 export const SECRET = "PRIVATE-MARKER-c0ffee";
+
+/** INSERT statements for the sample curriculum, taken from the migration itself. */
+const CURRICULUM_SEED = fs
+  .readFileSync(path.resolve("drizzle/0003_curriculum.sql"), "utf8")
+  .split("--> statement-breakpoint")
+  .map((s) => s.replace(/^\s*--.*$/gm, "").trim())
+  .filter((s) => /^INSERT INTO "curriculum_/.test(s));
 
 export const SEASON_ID = "8d0c6a2e-5b1f-4f57-9a3c-0f3c8a1e2c01";
 export const TRACK_A = "8d0c6a2e-5b1f-4f57-9a3c-0f3c8a1e2d0a";
@@ -20,7 +29,10 @@ export async function resetDb() {
   const db = getDb();
   await db.execute(sql`TRUNCATE users, sessions, auth_tokens, rate_limits, audit_log, operations, clear_batches, backup_slots,
     backup_snapshots, event_publications, track_baselines, public_events, public_phases, event_revisions, events,
-    logical_events, phases, tracks, publish_log, drills, templates, seasons, locations, team_settings RESTART IDENTITY CASCADE`);
+    logical_events, phases, tracks, publish_log, drills, templates, seasons, locations, team_settings, competition_sync_runs,
+    competition_sync_items, media, curriculum_categories, curriculum_themes RESTART IDENTITY CASCADE`);
+  // the sample curriculum exactly as the migration seeds it
+  for (const stmt of CURRICULUM_SEED) await db.execute(sql.raw(stmt));
   await db.execute(sql`INSERT INTO team_settings (id, default_practice_location_id, default_meet_location_id) VALUES (1, ${CMS_ID}, ${GL_ID})`);
   await db.execute(sql`INSERT INTO locations (id, name, short_name, kind, sort_order) VALUES
     (${CMS_ID}, 'Columbia Middle School – Gold Gym', 'CMS Gold Gym', 'practice', 1),

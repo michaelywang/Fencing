@@ -23,6 +23,9 @@ const FALLBACK: TeamSettings = {
   defaultMeetLocationId: null,
   publicIntro: "",
   showCoachNamesPublicly: true,
+  appearance: {},
+  competitionSourceUrl: "",
+  competitionAutoPublish: true,
   updatedAt: new Date(0).toISOString(),
   updatedBy: null,
 };

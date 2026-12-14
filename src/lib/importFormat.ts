@@ -8,7 +8,7 @@
 import { z } from "zod";
 import { BLOCK_CATEGORIES, CONFIRMATIONS, DRILL_LEVELS, EVENT_KINDS, EVENT_STATUSES, HOME_AWAY } from "./constants";
 import { WEAPONS } from "./weapons";
-import { clockTime, isoDate, line, linkSchema, rich, PHASE_COLORS } from "./schemas";
+import { clockTime, diagramText, isoDate, line, linkSchema, rich, PHASE_COLORS } from "./schemas";
 
 export const IMPORT_FORMAT = "gl-fencing-plan";
 export const IMPORT_VERSION = 1;
@@ -49,6 +49,19 @@ const drillFields = {
   work: line(60).optional(),
   rest: line(60).optional(),
   links: z.array(linkSchema).max(12).optional(),
+  /** One-line description shown at a glance. */
+  summary: line(300).optional(),
+  /** ASCII drawing (keeps spaces and line breaks). */
+  diagram: diagramText().optional(),
+  /** File name of an image uploaded with the import (or an existing media id). */
+  image: line(200).optional(),
+  /**
+   * Curriculum mapping: { "theme": "<key or name>", "category": "<key or name>" }
+   * or the shorthand string "Theme name / Category name".
+   */
+  curriculum: z
+    .union([z.object({ theme: line(120), category: line(120).optional() }), line(250)])
+    .optional(),
 };
 
 export const importDrillSchema = z.object({
@@ -166,9 +179,28 @@ export const importLocationSchema = z.object({
   notes: rich(2000).optional(),
 });
 
+export const importThemeSchema = z.object({
+  key: key.optional(),
+  /** "all" (every weapon), "foil", "epee" or "saber". */
+  weapon: z.enum(["all", ...WEAPONS]).default("all"),
+  name: line(120),
+  description: rich(2000).optional(),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, "Use a color like #1f4f99")
+    .optional(),
+  categories: z
+    .array(z.object({ key: key.optional(), name: line(120), description: rich(1000).optional() }))
+    .max(30)
+    .optional(),
+});
+export type ImportTheme = z.output<typeof importThemeSchema>;
+
 export const importFileSchema = z.object({
   format: z.literal(IMPORT_FORMAT),
   version: z.literal(IMPORT_VERSION),
+  /** Curriculum themes and categories to create or update (by key, else by name). */
+  themes: z.array(importThemeSchema).max(100).optional(),
   locations: z.array(importLocationSchema).max(100).optional(),
   drills: z.array(importDrillSchema).max(1000).optional(),
   templates: z.array(importTemplateSchema).max(200).optional(),

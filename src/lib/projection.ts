@@ -44,6 +44,16 @@ export interface PublicBlock {
   work: string;
   rest: string;
   links: Link[];
+  /*
+   * Fields added later are OPTIONAL and only present when set, so events
+   * published before they existed keep exactly the same public payload (and
+   * do not suddenly look "changed").
+   */
+  summary?: string;
+  diagram?: string;
+  imageId?: string | null;
+  themeId?: string | null;
+  categoryId?: string | null;
 }
 
 export interface PublicMeet {
@@ -54,6 +64,10 @@ export interface PublicMeet {
   busReturn: string | null;
   address: string;
   details: string;
+  /** Present only when not "both" (working copies always carry it). */
+  teams?: "both" | "boys" | "girls";
+  officialNotes?: string;
+  officialUrl?: string | null;
 }
 
 export interface PublicEvent {
@@ -108,7 +122,7 @@ const copyVariations = (v: Variations): Variations => ({
 });
 
 export function toPublicBlock(b: Block, showCoachNames: boolean): PublicBlock {
-  return {
+  const out: PublicBlock = {
     id: b.id,
     scope: b.scope,
     weapons: [...b.weapons],
@@ -134,8 +148,30 @@ export function toPublicBlock(b: Block, showCoachNames: boolean): PublicBlock {
     work: b.work,
     rest: b.rest,
     links: copyLinks(b.links),
-    // deliberately omitted: privateNotes, source (library provenance)
+    // deliberately omitted: privateNotes, source (library provenance), done (coach log)
   };
+  if (b.summary) out.summary = b.summary;
+  if (b.diagram) out.diagram = b.diagram;
+  if (b.imageId) out.imageId = b.imageId;
+  if (b.themeId) out.themeId = b.themeId;
+  if (b.themeId && b.categoryId) out.categoryId = b.categoryId;
+  return out;
+}
+
+function toPublicMeet(m: NonNullable<EventDoc["meet"]>): PublicMeet {
+  const out: PublicMeet = {
+    opponent: m.opponent,
+    homeAway: m.homeAway,
+    reportTime: m.reportTime,
+    busDepart: m.busDepart,
+    busReturn: m.busReturn,
+    address: m.address,
+    details: m.details,
+  };
+  if (m.teams && m.teams !== "both") out.teams = m.teams;
+  if (m.officialNotes) out.officialNotes = m.officialNotes;
+  if (m.officialUrl) out.officialUrl = m.officialUrl;
+  return out;
 }
 
 export function toPublicEvent(doc: EventDoc, ctx: ProjectionContext): PublicEvent {
@@ -168,17 +204,7 @@ export function toPublicEvent(doc: EventDoc, ctx: ProjectionContext): PublicEven
         }
       : null,
     levelNotes: { beginner: doc.levelNotes.beginner, experienced: doc.levelNotes.experienced },
-    meet: doc.meet
-      ? {
-          opponent: doc.meet.opponent,
-          homeAway: doc.meet.homeAway,
-          reportTime: doc.meet.reportTime,
-          busDepart: doc.meet.busDepart,
-          busReturn: doc.meet.busReturn,
-          address: doc.meet.address,
-          details: doc.meet.details,
-        }
-      : null,
+    meet: doc.meet ? toPublicMeet(doc.meet) : null,
     links: copyLinks(doc.links),
     blocks: doc.blocks.map((b) => toPublicBlock(b, ctx.showCoachNames)),
     publishedAt: ctx.publishedAt,

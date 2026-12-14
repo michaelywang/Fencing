@@ -55,7 +55,7 @@ export interface LocationLite {
   archivedAt?: string | null;
 }
 
-export type ViewBlock = PublicBlock & { privateNotes?: string; source?: Block["source"] };
+export type ViewBlock = PublicBlock & { privateNotes?: string; source?: Block["source"]; done?: boolean | null };
 
 export interface ViewEvent {
   id: string;

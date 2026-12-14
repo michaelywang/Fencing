@@ -269,7 +269,7 @@ export interface CreateOptions {
   trackId: string;
   /** Reuse an existing logical identity (another track's variant, an import key, a restore). */
   logicalId?: string | null;
-  action?: "create" | "duplicate" | "import" | "template" | "copy-track" | "from-published" | "from-backup";
+  action?: "create" | "duplicate" | "import" | "template" | "copy-track" | "from-published" | "from-backup" | "sync";
   summary?: string;
   externalRef?: string | null;
   isDemo?: boolean;

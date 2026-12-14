@@ -11,6 +11,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  customType,
   date,
   index,
   integer,
@@ -26,6 +27,15 @@ import {
 import type { EventDoc, DrillDetails, TemplateDoc } from "@/lib/schemas";
 import type { PublicEvent } from "@/lib/projection";
 import type { BackupEventEntry, BackupMeta, BackupPhase, BackupSeasonDisplay, LiveScope } from "@/lib/liveTypes";
+import type { AppearanceSettings } from "@/lib/appearance";
+import type { SyncRunSummary, SyncSourceEvent } from "@/lib/competitionTypes";
+
+/** Raw bytes (images). */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return "bytea";
+  },
+});
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "string" });
 const createdAt = () => ts("created_at").notNull().defaultNow();
@@ -121,6 +131,14 @@ export const teamSettings = pgTable(
     defaultMeetLocationId: uuid("default_meet_location_id"),
     publicIntro: text("public_intro").notNull().default(""),
     showCoachNamesPublicly: boolean("show_coach_names_publicly").notNull().default(true),
+    /** Site colors (weapons, school colors, selection style). Empty = the default GL palette. */
+    appearance: jsonb("appearance").$type<AppearanceSettings>().notNull().default({}),
+    /** Official team schedule page (DigitalSports) used for the competition sync. Empty = sync off. */
+    competitionSourceUrl: text("competition_source_url")
+      .notNull()
+      .default("https://wearegl.digitalsports.com/team/coed-fencing/?level_id=2&season_id=4&ds_menu=schedule"),
+    /** Publish new meets and changed logistics from the official schedule automatically. */
+    competitionAutoPublish: boolean("competition_auto_publish").notNull().default(true),
     updatedAt: updatedAt(),
     updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   },
@@ -224,6 +242,8 @@ export const phases = pgTable(
     endDate: date("end_date", { mode: "string" }).notNull(),
     focus: text("focus").notNull().default(""),
     color: text("color").notNull().default("sky"),
+    /** "break" = a no-practice period (winter recess) shown on calendars; "focus" = legacy training phase (no longer shown). */
+    kind: text("kind", { enum: ["focus", "break"] }).notNull().default("focus"),
     isDemo: boolean("is_demo").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -246,6 +266,7 @@ export const publicPhases = pgTable(
     endDate: date("end_date", { mode: "string" }).notNull(),
     focus: text("focus").notNull().default(""),
     color: text("color").notNull().default("sky"),
+    kind: text("kind", { enum: ["focus", "break"] }).notNull().default("focus"),
     publishedAt: ts("published_at").notNull().defaultNow(),
   },
   (t) => [index("public_phases_season_idx").on(t.seasonId)],
@@ -559,3 +580,98 @@ export const templates = pgTable(
       .where(sql`${t.deletedAt} IS NULL AND ${t.externalRef} IS NOT NULL`),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Curriculum: themes (per weapon, or all weapons) and their categories.
+// Drills and practice blocks point at a theme/category (themeId/categoryId in
+// their JSON). Names and colors are curriculum labels and may be shown publicly.
+// ---------------------------------------------------------------------------
+export const curriculumThemes = pgTable(
+  "curriculum_themes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** "all" = fundamentals for every weapon (footwork, conditioning, bouting). */
+    weapon: text("weapon", { enum: ["all", "foil", "epee", "saber"] }).notNull().default("all"),
+    /** Stable import key (slug), unique per weapon among active themes. */
+    key: text("key").notNull(),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    color: text("color").notNull().default("#475569"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    archivedAt: ts("archived_at"),
+  },
+  (t) => [uniqueIndex("curriculum_themes_key_active").on(t.weapon, t.key).where(sql`${t.archivedAt} IS NULL`)],
+);
+
+export const curriculumCategories = pgTable(
+  "curriculum_categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    themeId: uuid("theme_id")
+      .notNull()
+      .references(() => curriculumThemes.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    archivedAt: ts("archived_at"),
+  },
+  (t) => [
+    index("curriculum_categories_theme_idx").on(t.themeId),
+    uniqueIndex("curriculum_categories_key_active").on(t.themeId, t.key).where(sql`${t.archivedAt} IS NULL`),
+  ],
+);
+
+/** Uploaded images (drill diagrams/photos). Served by id from /api/media/<id>. */
+export const media = pgTable(
+  "media",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    filename: text("filename").notNull().default(""),
+    contentType: text("content_type").notNull(),
+    size: integer("size").notNull(),
+    sha256: text("sha256").notNull(),
+    data: bytea("data").notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("media_sha256_idx").on(t.sha256)],
+);
+
+/** One check of the official competition schedule (manual, daily cron, or automatic). */
+export const competitionSyncRuns = pgTable(
+  "competition_sync_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    startedAt: ts("started_at").notNull().defaultNow(),
+    finishedAt: ts("finished_at"),
+    /** running | ok | error | preview */
+    status: text("status").notNull().default("running"),
+    /** manual | cron | auto */
+    trigger: text("trigger").notNull(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    summary: jsonb("summary").$type<SyncRunSummary | null>(),
+    error: text("error"),
+  },
+  (t) => [index("competition_sync_runs_started_idx").on(t.startedAt)],
+);
+
+/** Last values seen on the official schedule for each competition, and the event it is linked to. */
+export const competitionSyncItems = pgTable("competition_sync_items", {
+  /** e.g. "ds:7730291" (DigitalSports / LeagueMinder event id). */
+  externalId: text("external_id").primaryKey(),
+  seasonId: uuid("season_id").references(() => seasons.id, { onDelete: "cascade" }),
+  logicalId: uuid("logical_id").references(() => logicalEvents.id, { onDelete: "set null" }),
+  source: jsonb("source").$type<SyncSourceEvent>().notNull(),
+  firstSeenAt: ts("first_seen_at").notNull().defaultNow(),
+  lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+  lastChangedAt: ts("last_changed_at"),
+  /** Set when the event is no longer listed on the official schedule. */
+  missingSince: ts("missing_since"),
+  /** Published automatically when first found (never re-published after a coach unpublishes it). */
+  autoPublished: boolean("auto_published").notNull().default(false),
+});

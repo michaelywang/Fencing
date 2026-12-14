@@ -22,6 +22,21 @@ import { safeUrl, sanitizeLine, sanitizeText } from "./text";
 // ---------------------------------------------------------------------------
 export const line = (max: number) => z.string().max(max * 2).transform((s) => sanitizeLine(s).slice(0, max));
 export const rich = (max = 20_000) => z.string().max(max * 2).transform((s) => sanitizeText(s).slice(0, max));
+/** ASCII diagrams: keep every space and line break (rendered as plain text, never as HTML). */
+export const diagramText = (max = 6000) =>
+  z
+    .string()
+    .max(max * 2)
+    .transform((s) =>
+      s
+        .replace(/\r\n?/g, "\n")
+        .replace(/\t/g, "  ")
+        // eslint-disable-next-line no-control-regex
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+        .replace(/[ ]+$/gm, "")
+        .replace(/^\n+|\n+$/g, "")
+        .slice(0, max),
+    );
 export const isoDate = z.string().refine(isISODate, "Expected a date like 2026-11-09");
 export const clockTime = z.string().refine(isClockTime, "Expected a 24-hour time like 15:30");
 export const uuid = z.uuid();
@@ -71,6 +86,15 @@ export const drillDetailsShape = {
   work: line(60).default(""),
   rest: line(60).default(""),
   links: z.array(linkSchema).max(12).default([]),
+  /** One-line, at-a-glance description (the simplified editor's main text). */
+  summary: line(300).default(""),
+  /** ASCII drawing of the drill (shown in a monospace box). */
+  diagram: diagramText().default(""),
+  /** Uploaded picture/diagram (media id). */
+  imageId: uuid.nullable().default(null),
+  /** Curriculum mapping (see curriculum_themes / curriculum_categories). */
+  themeId: uuid.nullable().default(null),
+  categoryId: uuid.nullable().default(null),
 };
 export const drillDetailsSchema = z.object(drillDetailsShape);
 export type DrillDetails = z.output<typeof drillDetailsSchema>;
@@ -108,6 +132,8 @@ export const blockSchema = z
     /** Coach-only note — never published. */
     privateNotes: rich(8000).default(""),
     source: drillSourceSchema,
+    /** What actually happened (coach log): null = not recorded, true = done, false = skipped. Never published. */
+    done: z.boolean().nullable().default(null),
     ...drillDetailsShape,
   })
   .transform((b) => ({
@@ -139,6 +165,17 @@ export const meetSchema = z
     busReturn: clockTime.nullable().default(null),
     address: line(300).default(""),
     details: rich(8000).default(""),
+    /** Which GL team(s) compete: both unless the official schedule says Boys or Girls. */
+    teams: z.enum(["both", "boys", "girls"]).default("both"),
+    /** Notes from the athletic department's official schedule (synced). */
+    officialNotes: rich(2000).default(""),
+    /** The official "Game Info" page. */
+    officialUrl: z
+      .string()
+      .max(2000)
+      .nullable()
+      .default(null)
+      .transform((u) => (u ? safeUrl(u) : null)),
   })
   .nullable()
   .default(null);
@@ -178,6 +215,8 @@ export const eventDocSchema = z
     meet: meetSchema,
     links: z.array(linkSchema).max(12).default([]),
     blocks: z.array(blockSchema).max(200).default([]),
+    /** Anchor day (e.g. pre-competition bouting): cancel-and-shift never moves this plan. Coach-only. */
+    anchor: z.boolean().default(false),
     // ---- private (never published) ----
     privateNotes: rich(20_000).default(""),
     completedNotes: rich(20_000).default(""),

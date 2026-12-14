@@ -12,7 +12,18 @@ import { LinksEditor } from "./PlanEditor";
 
 type Update = (fn: (d: EventDoc) => EventDoc) => void;
 
-const emptyMeet = (): NonNullable<MeetDetails> => ({ opponent: "", homeAway: null, reportTime: null, busDepart: null, busReturn: null, address: "", details: "" });
+const emptyMeet = (): NonNullable<MeetDetails> => ({
+  opponent: "",
+  homeAway: null,
+  reportTime: null,
+  busDepart: null,
+  busReturn: null,
+  address: "",
+  details: "",
+  teams: "both",
+  officialNotes: "",
+  officialUrl: null,
+});
 
 export function DetailsForm({ doc, update }: { doc: EventDoc; update: Update }) {
   const { locations, coachNames } = useCoach();

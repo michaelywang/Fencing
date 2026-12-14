@@ -2,6 +2,8 @@ import { CoachProvider } from "@/components/coach/CoachContext";
 import { CoachNav } from "@/components/coach/CoachNav";
 import { TrackBar } from "@/components/coach/TrackBar";
 import { listWorkspaces } from "@/server/services/scope";
+import { after } from "next/server";
+import { maybeAutoSync } from "@/server/services/competitions";
 import { requireCoachPage } from "@/server/http";
 import { getSettings, listLocations } from "@/server/services/settings";
 import { listUsers } from "@/server/services/accounts";
@@ -13,6 +15,8 @@ export const metadata = { title: { default: "Coach planner", template: "%s · Co
 /** Every /coach page requires a valid session (checked on the server, per request). */
 export default async function CoachLayout({ children }: { children: React.ReactNode }) {
   const session = await requireCoachPage();
+  // Daily check of the official competition schedule (in the background, after the page is sent).
+  after(() => maybeAutoSync());
   const [settings, locations, users, workspaces] = await Promise.all([getSettings(), listLocations({ includeArchived: true }), listUsers(), listWorkspaces()]);
   return (
     <CoachProvider

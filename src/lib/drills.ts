@@ -50,6 +50,11 @@ const copyDetails = (d: DrillDetails): DrillDetails => ({
   work: d.work,
   rest: d.rest,
   links: d.links.map((l) => ({ ...l })),
+  summary: d.summary ?? "",
+  diagram: d.diagram ?? "",
+  imageId: d.imageId ?? null,
+  themeId: d.themeId ?? null,
+  categoryId: d.categoryId ?? null,
 });
 
 /** Create an editable snapshot block from a library drill. */
@@ -81,6 +86,7 @@ export function blockFromDrill(
     // Library coach notes are private; they go to the block's PRIVATE notes only when asked.
     privateNotes: opts.includeCoachNotes ? drill.coachNotes : "",
     source: { drillId: drill.id, version: drill.version, copiedAt: opts.now ?? new Date().toISOString(), title: drill.title },
+    done: null,
     ...copyDetails(drill.details),
   };
 }

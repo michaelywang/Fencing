@@ -99,6 +99,12 @@ function buildBlocks(specs: Spec[], lib: Map<string, LibraryDrill>): Block[] {
           work: "",
           rest: "",
           links: [],
+          summary: "",
+          diagram: "",
+          imageId: null,
+          themeId: null,
+          categoryId: null,
+          done: null,
         };
     return {
       ...base,

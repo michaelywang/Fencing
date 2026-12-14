@@ -155,7 +155,7 @@ export function TemplatesPage() {
         </label>
       </Modal>
       <Modal open={previewFor !== null} onClose={() => setPreviewFor(null)} title={previewFor?.name ?? "Template"} wide>
-        {previewFor ? <PracticePlan event={fromDoc("template", { ...previewFor.doc, date: today, confirmation: "confirmed", status: "scheduled", cancelReason: "", locationNote: "", meet: null, links: [], completedNotes: "" }, locations)} coachView sectionsOpen={false} /> : null}
+        {previewFor ? <PracticePlan event={fromDoc("template", { ...previewFor.doc, date: today, confirmation: "confirmed", status: "scheduled", cancelReason: "", locationNote: "", meet: null, links: [], completedNotes: "", anchor: false }, locations)} coachView sectionsOpen={false} /> : null}
       </Modal>
     </div>
   );
