@@ -7,7 +7,23 @@ import type { ViewEvent } from "@/lib/view";
 import { WEAPONS, WEAPON_LABEL } from "@/lib/weapons";
 
 /** Event header: badges, when/where, meet logistics, theme, objectives, announcement, equipment. */
-export function EventSummary({ event, showStatus, headingLevel = 1 }: { event: ViewEvent; showStatus?: boolean; headingLevel?: 1 | 2 }) {
+export function EventSummary({
+  event,
+  showStatus,
+  headingLevel = 1,
+  hideBasics,
+  part = "all",
+}: {
+  event: ViewEvent;
+  showStatus?: boolean;
+  headingLevel?: 1 | 2;
+  /** The title/when/where are shown elsewhere (practice header). */
+  hideBasics?: boolean;
+  /** "notices": badges, change notices, cancellation and announcement only; "details": everything else. */
+  part?: "all" | "notices" | "details";
+}) {
+  const showNotices = part !== "details";
+  const showDetails = part !== "notices";
   const H = headingLevel === 1 ? "h1" : "h2";
   const canceled = event.status === "canceled";
   const where = event.location ? event.location.name : event.locationNote;
@@ -16,6 +32,7 @@ export function EventSummary({ event, showStatus, headingLevel = 1 }: { event: V
   const hasCoaches = coaches && Object.values(coaches).some((c) => c.trim());
   return (
     <div className="space-y-3">
+      {showNotices ? (
       <div className="flex flex-wrap items-center gap-1.5">
         <EventTypeBadge kind={event.kind} />
         {canceled ? <CanceledBadge /> : null}
@@ -24,21 +41,25 @@ export function EventSummary({ event, showStatus, headingLevel = 1 }: { event: V
         {showStatus && event.publication ? <PublicationBadge state={event.publication} /> : null}
         {event.isDemo ? <DemoBadge /> : null}
       </div>
-      <div>
-        <H className={cx("text-xl font-bold leading-tight text-slate-900 sm:text-2xl", canceled && "line-through decoration-2")}>{displayTitle(event)}</H>
-        {event.theme && event.theme !== displayTitle(event) ? <p className="mt-0.5 text-base font-medium text-slate-700">Theme: {event.theme}</p> : null}
-      </div>
-      {event.notice && !canceled ? (
+      ) : null}
+      {hideBasics || !showNotices ? null : (
+        <div>
+          <H className={cx("text-xl font-bold leading-tight text-slate-900 sm:text-2xl", canceled && "line-through decoration-2")}>{displayTitle(event)}</H>
+          {event.theme && event.theme !== displayTitle(event) ? <p className="mt-0.5 text-base font-medium text-slate-700">Theme: {event.theme}</p> : null}
+        </div>
+      )}
+      {showNotices && event.notice && !canceled ? (
         <div role="status" className="rounded-md border-2 border-amber-500 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950" data-testid="change-notice">
           {event.notice.text}
           <span className="ml-1 font-normal text-amber-900">(updated {new Date(event.notice.at).toLocaleString("en-US", { timeZone: event.timezone ?? "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })})</span>
         </div>
       ) : null}
-      {canceled ? (
+      {showNotices && canceled ? (
         <div role="alert" className="rounded-md border-2 border-red-700 bg-red-50 px-3 py-2 text-sm font-semibold text-red-900">
           This event is canceled{event.cancelReason ? `: ${event.cancelReason}` : "."}
         </div>
       ) : null}
+      {hideBasics || !showNotices ? null : (
       <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
         <div className="flex gap-2">
           <dt className="w-16 shrink-0 font-semibold text-slate-500">When</dt>
@@ -61,7 +82,9 @@ export function EventSummary({ event, showStatus, headingLevel = 1 }: { event: V
           </div>
         ) : null}
       </dl>
-      {event.meet && (event.meet.opponent || event.meet.busDepart || event.meet.reportTime || event.meet.busReturn) ? (
+      )}
+      {showDetails && hideBasics && (event.location?.address || event.meet?.address) ? <p className="text-sm text-slate-600">{event.location?.address || event.meet?.address}</p> : null}
+      {showDetails && event.meet && (event.meet.opponent || event.meet.busDepart || event.meet.reportTime || event.meet.busReturn) ? (
         <div className="rounded-md border border-gl-red/30 bg-gl-red-soft px-3 py-2 text-sm">
           <p className="font-semibold text-gl-red-dark">
             {event.meet.opponent ? `${event.meet.homeAway === "away" ? "At" : event.meet.homeAway === "home" ? "Vs." : "Opponent:"} ${event.meet.opponent}` : "Competition logistics"}
@@ -75,13 +98,13 @@ export function EventSummary({ event, showStatus, headingLevel = 1 }: { event: V
           {event.meet.details ? <RichText text={event.meet.details} className="mt-1 space-y-1 text-sm text-slate-800" /> : null}
         </div>
       ) : null}
-      {event.announcement ? (
+      {showNotices && event.announcement ? (
         <div className="rounded-md border-l-4 border-gl-blue bg-gl-blue-soft px-3 py-2">
           <p className="text-xs font-bold uppercase tracking-wide text-gl-blue">Announcement</p>
           <RichText text={event.announcement} />
         </div>
       ) : null}
-      {event.objectives.length ? (
+      {showDetails && event.objectives.length ? (
         <div>
           <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Objectives</p>
           <ul className="ml-5 list-disc text-sm text-slate-800">
@@ -91,6 +114,7 @@ export function EventSummary({ event, showStatus, headingLevel = 1 }: { event: V
           </ul>
         </div>
       ) : null}
+      {showDetails ? (
       <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
         {event.equipment.length ? (
           <div>
@@ -112,7 +136,8 @@ export function EventSummary({ event, showStatus, headingLevel = 1 }: { event: V
           </div>
         ) : null}
       </div>
-      {event.levelNotes.beginner || event.levelNotes.experienced ? (
+      ) : null}
+      {showDetails && (event.levelNotes.beginner || event.levelNotes.experienced) ? (
         <div className="grid gap-2 sm:grid-cols-2">
           {event.levelNotes.beginner ? (
             <div className="rounded-md bg-slate-50 px-3 py-2">
@@ -128,7 +153,7 @@ export function EventSummary({ event, showStatus, headingLevel = 1 }: { event: V
           ) : null}
         </div>
       ) : null}
-      {event.links.length ? (
+      {showDetails && event.links.length ? (
         <ul className="flex flex-wrap gap-3 text-sm">
           {event.links.map((l, i) => (
             <li key={i}>

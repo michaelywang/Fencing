@@ -5,7 +5,8 @@ import { notFound } from "next/navigation";
 import { EventSummary } from "@/components/plan/EventSummary";
 import { PracticePlan } from "@/components/plan/PracticePlan";
 import { Card } from "@/components/ui";
-import { getPublicEvent } from "@/server/services/public";
+import { getPublicEvent, getPublicMeta } from "@/server/services/public";
+import { PracticeDetails, PracticeHeader } from "@/components/plan/PracticeHeader";
 import { fromPublic } from "@/lib/view";
 import { displayTitle } from "@/lib/practice";
 import { PLAN_KINDS } from "@/lib/constants";
@@ -26,6 +27,8 @@ export default async function PublicEventPage({ params }: { params: Promise<{ id
   if (!published) notFound();
   const event = fromPublic(published);
   const weapon = parseWeaponFilter((await cookies()).get(WEAPON_PREF_COOKIE)?.value);
+  const isPlan = PLAN_KINDS.includes(event.kind);
+  const meta = isPlan ? await getPublicMeta() : null;
   return (
     <div className="space-y-4">
       <nav className="no-print flex flex-wrap gap-3 text-sm" aria-label="Back">
@@ -36,17 +39,25 @@ export default async function PublicEventPage({ params }: { params: Promise<{ id
           Month
         </Link>
       </nav>
-      <Card className="p-3 sm:p-5">
-        <EventSummary event={event} />
-      </Card>
-      {PLAN_KINDS.includes(event.kind) ? (
-        <section aria-labelledby="plan-heading" className="space-y-2">
-          <h2 id="plan-heading" className="text-lg font-bold text-slate-900">
-            Practice plan
-          </h2>
-          <PracticePlan event={event} initialWeapon={weapon} rememberWeapon />
-        </section>
-      ) : null}
+      {isPlan && meta ? (
+        <>
+          <PracticeHeader event={event} teamName={meta.teamName} />
+          <Card className="p-3 sm:p-4">
+            <EventSummary event={event} hideBasics part="notices" />
+          </Card>
+          <section aria-labelledby="plan-heading" className="space-y-2">
+            <h2 id="plan-heading" className="sr-only">
+              Practice plan
+            </h2>
+            <PracticePlan event={event} initialWeapon={weapon} rememberWeapon />
+          </section>
+          <PracticeDetails event={event} />
+        </>
+      ) : (
+        <Card className="p-3 sm:p-5">
+          <EventSummary event={event} />
+        </Card>
+      )}
     </div>
   );
 }

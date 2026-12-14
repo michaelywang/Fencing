@@ -37,28 +37,28 @@ export const LANE_CLASSES: Record<
   { solid: string; soft: string; border: string; ink: string; ring: string }
 > = {
   shared: {
-    solid: "bg-shared text-white",
+    solid: "bg-shared on-shared",
     soft: "bg-shared-soft",
     border: "border-shared",
     ink: "text-shared-ink",
     ring: "ring-shared",
   },
   foil: {
-    solid: "bg-foil text-white",
+    solid: "bg-foil on-foil",
     soft: "bg-foil-soft",
     border: "border-foil",
     ink: "text-foil-ink",
     ring: "ring-foil",
   },
   epee: {
-    solid: "bg-epee text-white",
+    solid: "bg-epee on-epee",
     soft: "bg-epee-soft",
     border: "border-epee",
     ink: "text-epee-ink",
     ring: "ring-epee",
   },
   saber: {
-    solid: "bg-saber text-white",
+    solid: "bg-saber on-saber",
     soft: "bg-saber-soft",
     border: "border-saber",
     ink: "text-saber-ink",

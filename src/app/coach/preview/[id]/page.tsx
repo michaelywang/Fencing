@@ -8,6 +8,7 @@ import { toPublicEvent } from "@/lib/projection";
 import { fromPublic } from "@/lib/view";
 import { PLAN_KINDS } from "@/lib/constants";
 import { PreviewBanner } from "@/components/coach/PreviewBanner";
+import { PracticeDetails, PracticeHeader } from "@/components/plan/PracticeHeader";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Preview" };
@@ -34,10 +35,20 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
   return (
     <div className="mx-auto max-w-6xl space-y-4">
       <PreviewBanner publication={rec.publication} eventId={rec.id} trackId={rec.trackId} />
-      <Card className="p-3 sm:p-5">
-        <EventSummary event={event} />
-      </Card>
-      {PLAN_KINDS.includes(event.kind) ? <PracticePlan event={event} /> : null}
+      {PLAN_KINDS.includes(event.kind) ? (
+        <>
+          <PracticeHeader event={event} teamName={settings.teamName} />
+          <Card className="p-3 sm:p-4">
+            <EventSummary event={event} hideBasics part="notices" />
+          </Card>
+          <PracticePlan event={event} />
+          <PracticeDetails event={event} />
+        </>
+      ) : (
+        <Card className="p-3 sm:p-5">
+          <EventSummary event={event} />
+        </Card>
+      )}
     </div>
   );
 }
