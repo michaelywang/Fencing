@@ -10,6 +10,12 @@
  * --track     REQUIRED: a track id, a track name ("Track B"), or "Season name/Track name".
  * --shared    explicitly create/update SHARED drills, templates, venues and season dates
  *             (otherwise they stay track-only and the report lists the proposed shared changes).
+ * --replace   the file REPLACES this track's plan: events of the file's kinds that are not in the
+ *             file go to Trash (one restorable batch). Without it, nothing is removed.
+ * --include-past  also change (and with --replace, remove) PAST events. By default events dated
+ *             before today are skipped and past/logged practices are never touched.
+ * --images <dir>  pictures (PNG/JPEG/GIF/WebP) to store with the import; blocks/drills name them with
+ *             "image": "<file name>", or a picture named like a drill key/title links automatically.
  * Imports never change the public schedule.
  *
  * Requires DATABASE_URL (the same database the site uses).
@@ -22,6 +28,7 @@ import { runImport } from "@/server/services/transfer";
 import { getSettings } from "@/server/services/settings";
 import { listWorkspaces } from "@/server/services/scope";
 import { icsToImport } from "@/lib/ics";
+import path from "node:path";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);
@@ -29,10 +36,12 @@ function arg(name: string): string | undefined {
 }
 
 async function main() {
-  const file = process.argv.slice(2).find((a) => !a.startsWith("--") && !process.argv[process.argv.indexOf(a) - 1]?.startsWith("--"));
+  const VALUE_FLAGS = new Set(["--as", "--track", "--kind", "--images"]);
+  const argv = process.argv.slice(2);
+  const file = argv.find((a, i) => !a.startsWith("--") && !VALUE_FLAGS.has(argv[i - 1] ?? ""));
   const email = arg("--as");
   const apply = process.argv.includes("--apply");
-  if (!file || !email) throw new Error('Usage: npm run import -- <file.json|file.ics> --as <coach-email> --track "<track>" [--apply] [--shared] [--confirmed] [--kind meet|tournament|other]');
+  if (!file || !email) throw new Error('Usage: npm run import -- <file.json|file.ics> --as <coach-email> --track "<track>" [--apply] [--replace] [--include-past] [--images <dir>] [--shared] [--confirmed] [--kind meet|tournament|other]');
   const trackArg = arg("--track");
   const workspaces = await listWorkspaces();
   const all = workspaces.flatMap((s) => s.tracks.map((t) => ({ s, t })));
@@ -59,14 +68,30 @@ async function main() {
   } else {
     data = JSON.parse(text);
   }
+  const imageDir = arg("--images");
+  const imageFiles = imageDir
+    ? fs
+        .readdirSync(imageDir)
+        .filter((f) => /\.(png|jpe?g|gif|webp)$/i.test(f))
+        .map((f) => ({ name: f, data: fs.readFileSync(path.join(imageDir, f)) }))
+    : [];
   const report = await runImport({ id: user.id, email: user.email, name: user.name, role: user.role }, data, {
     dryRun: !apply,
     trackId: target.t.id,
     updateShared: process.argv.includes("--shared"),
+    scope: process.argv.includes("--include-past") ? "all" : "future",
+    replace: process.argv.includes("--replace"),
+    imageFiles,
   });
   console.log(`Target: ${target.s.name} / ${target.t.name}${report.sharedMode ? " (shared library changes ENABLED)" : ""}`);
   console.log(apply ? (report.ok ? "Imported (as drafts in this track)." : "Import FAILED — nothing was saved.") : report.ok ? "Dry run OK — nothing saved. Re-run with --apply to import." : "Dry run found errors — nothing saved.");
   for (const [k, v] of Object.entries(report.counts)) if (v.created || v.updated || v.unchanged) console.log(`  ${k}: ${v.created} new, ${v.updated} updated, ${v.unchanged} unchanged`);
+  console.log(`  dates: ${report.scope === "all" ? "past and future (--include-past)" : `today (${report.today}) and later; past practices untouched`}`);
+  if (report.skippedPast) console.log(`  skipped ${report.skippedPast} past-dated event(s) in the file`);
+  for (const k of report.keptPast) console.log(`  = kept as it happened: ${k}`);
+  if (report.removed.length) console.log(`  - ${report.removed.length} event(s) not in the file ${apply ? "moved" : "would move"} to Trash (one batch)`);
+  for (const c of report.curriculumChanges) console.log(`  ◆ ${c}`);
+  if (imageFiles.length || report.images.linked || report.images.missing.length) console.log(`  pictures: ${imageFiles.length} file(s), ${report.images.linked} linked${report.images.missing.length ? `, not found: ${report.images.missing.join(", ")}` : ""}`);
   for (const c of report.sharedChanges) console.log(`  ~ ${c}`);
   for (const c of report.conflicts) console.log(`  ? ${c}`);
   for (const e of report.errors) console.log(`  ✗ ${e}`);

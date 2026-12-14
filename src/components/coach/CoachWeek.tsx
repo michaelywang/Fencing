@@ -37,6 +37,7 @@ export function CoachWeek({ weekStart, initialRecords, phases }: { weekStart: st
   const { locations, today } = useCoach();
   const [records, setRecords] = useSyncedState(initialRecords);
   const [dialog, setDialog] = useState<null | "publish" | "duplicate">(null);
+  const [request, setRequest] = useState<{ id: string; dialog: "cancel"; n: number } | null>(null);
   const { trackId } = useTrack();
 
   const selectedId = params.get("e");
@@ -119,7 +120,19 @@ export function CoachWeek({ weekStart, initialRecords, phases }: { weekStart: st
           events={views}
           phases={phases}
           weapon={weapon}
-          renderEventHeader={(e) => <CoachEventHeader event={e} selected={e.id === selectedId} onOpen={() => setParam("e", e.id)} onSave={(patch) => saveInline(e.id, patch)} />}
+          renderEventHeader={(e) => (
+            <CoachEventHeader
+              event={e}
+              anchor={!!byId.get(e.id)?.anchor}
+              selected={e.id === selectedId}
+              onOpen={() => setParam("e", e.id)}
+              onSave={(patch) => saveInline(e.id, patch)}
+              onCancel={() => {
+                setRequest({ id: e.id, dialog: "cancel", n: Date.now() });
+                setParam("e", e.id);
+              }}
+            />
+          )}
           renderBlock={(e, b, lane) => <BlockButton event={e} block={b} lane={lane} onOpen={() => setParam("e", e.id)} />}
           dayActions={(date, dayEvents) => (
             <div className={cx("flex items-center gap-1", dayEvents.length > 0 && "opacity-70")}>
@@ -134,7 +147,11 @@ export function CoachWeek({ weekStart, initialRecords, phases }: { weekStart: st
         <EventPanel
           key={selectedId}
           id={selectedId}
-          onClose={() => setParam("e", null)}
+          onClose={() => {
+            setRequest(null);
+            setParam("e", null);
+          }}
+          request={request && request.id === selectedId ? request : null}
           onChange={upsert}
           onDeleted={(id) => {
             setRecords((list) => list.filter((r) => r.id !== id));
@@ -160,7 +177,21 @@ function BlockButton({ event, block: b, onOpen }: { event: ViewEvent; block: Vie
   );
 }
 
-function CoachEventHeader({ event, selected, onOpen, onSave }: { event: ViewEvent; selected: boolean; onOpen: () => void; onSave: (patch: Partial<EventDoc>) => Promise<void> }) {
+function CoachEventHeader({
+  event,
+  anchor,
+  selected,
+  onOpen,
+  onSave,
+  onCancel,
+}: {
+  event: ViewEvent;
+  anchor: boolean;
+  selected: boolean;
+  onOpen: () => void;
+  onSave: (patch: Partial<EventDoc>) => Promise<void>;
+  onCancel: () => void;
+}) {
   const [theme, setTheme] = useSyncedState(event.theme);
   const isPlan = PLAN_KINDS.includes(event.kind);
   const timeline = isPlan && event.blocks.length ? analyzePractice(event.blocks, event.targetMinutes) : null;
@@ -174,6 +205,16 @@ function CoachEventHeader({ event, selected, onOpen, onSave }: { event: ViewEven
         {event.publication ? <PublicationBadge state={event.publication} /> : null}
         {event.status === "canceled" ? <CanceledBadge /> : null}
         {event.confirmation === "tentative" ? <TentativeBadge /> : null}
+        {anchor ? (
+          <span className="rounded bg-amber-100 px-1 text-[10px] font-bold uppercase text-amber-900" title="Anchor day: stays put when plans move forward after a cancellation">
+            📌 Anchor
+          </span>
+        ) : null}
+        {isPlan && event.status !== "canceled" ? (
+          <button type="button" onClick={onCancel} className="ml-auto rounded px-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50" aria-label={`Cancel the ${formatDateMedium(event.date)} practice`}>
+            Cancel…
+          </button>
+        ) : null}
       </div>
       <button type="button" onClick={onOpen} className={cx("mt-0.5 block w-full text-left text-[13px] font-semibold leading-tight text-gl-blue underline-offset-2 hover:underline", event.status === "canceled" && "line-through")}>
         {displayTitle(event)}

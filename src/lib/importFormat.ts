@@ -125,6 +125,8 @@ export const importEventSchema = z.object({
   cancelReason: line(500).optional(),
   confirmation: z.enum(CONFIRMATIONS).optional(),
   completedNotes: rich(20_000).optional(),
+  /** Anchor day: cancel-and-shift never moves this plan (e.g. pre-meet bouting). */
+  anchor: z.boolean().optional(),
   links: z.array(linkSchema).max(12).optional(),
   meet: z
     .object({

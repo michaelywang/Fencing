@@ -7,7 +7,7 @@ import type { EventDoc, MeetDetails } from "@/lib/schemas";
 import { WEAPONS, WEAPON_LABEL } from "@/lib/weapons";
 import { useCoach } from "@/components/coach/CoachContext";
 import { cx } from "@/components/ui";
-import { FieldLabel, LinesField, NumberField, SelectField, TextArea, TextField, TimeField } from "./fields";
+import { FieldLabel, LinesField, NumberField, SelectField, TextArea, TextField, TimeField, CheckboxField } from "./fields";
 import { LinksEditor } from "./PlanEditor";
 
 type Update = (fn: (d: EventDoc) => EventDoc) => void;
@@ -79,6 +79,14 @@ export function DetailsForm({ doc, update }: { doc: EventDoc; update: Update }) 
         />
         {!doc.locationId ? <TextField label="Venue / address" value={doc.locationNote} onChange={(v) => set("locationNote", v)} placeholder="Away school name and address" /> : null}
       </div>
+      {doc.kind === "practice" || doc.kind === "recovery" ? (
+        <CheckboxField
+          label={<span className="font-semibold">📌 Anchor day</span>}
+          hint="Keep this plan on this date when an earlier practice is canceled and plans move forward (e.g. pre-meet bouting, light technical day)."
+          checked={doc.anchor}
+          onChange={(v) => set("anchor", v)}
+        />
+      ) : null}
 
       {isCompetition || doc.meet ? (
         <fieldset className="space-y-3 rounded-lg border border-gl-red/30 bg-gl-red-soft/50 p-3">

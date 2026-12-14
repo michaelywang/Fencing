@@ -102,7 +102,7 @@ export function TrashPage({ seasonId, seasonName, trackId, trackName, trash }: {
               return (
                 <li key={b.id} className="rounded-lg border border-slate-200 bg-white p-3 text-sm" data-testid="trash-batch">
                   <p className="font-semibold text-slate-900">
-                    Cleared {TARGET[b.target] ?? b.target}
+                    {b.target === "import" ? "Replaced by an import" : `Cleared ${TARGET[b.target] ?? b.target}`}
                     {b.trackName ? ` (${b.trackName})` : ""} — {describeScopeUI(b.scope, seasonName)}
                   </p>
                   <p className="text-slate-600">

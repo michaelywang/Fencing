@@ -17,12 +17,15 @@ export function EventPanel({
   onChange,
   onDeleted,
   onCreated,
+  request,
 }: {
   id: string;
   onClose: () => void;
   onChange: (rec: EventRecord) => void;
   onDeleted: (id: string) => void;
   onCreated?: () => void;
+  /** Open one of the editor's dialogs (e.g. Cancel from a week card). A new `n` re-opens it. */
+  request?: { dialog: "cancel"; n: number } | null;
 }) {
   const [record, setRecord] = useState<EventRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +77,7 @@ export function EventPanel({
           <Button onClick={onClose}>Close</Button>
         </div>
       ) : (
-        <EventEditor key={record.id} initial={record} mode="panel" onClose={onClose} onChange={onChange} onDeleted={onDeleted} onCreated={onCreated} />
+        <EventEditor key={record.id} initial={record} mode="panel" onClose={onClose} onChange={onChange} onDeleted={onDeleted} onCreated={onCreated} request={request} />
       )}
     </aside>
   );

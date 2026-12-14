@@ -21,6 +21,7 @@ import { DetailsForm, NotesForm } from "./DetailsForm";
 import { HistoryPanel } from "./HistoryPanel";
 import { CheckboxField } from "./fields";
 import { LogisticsDialog, PublicHistory } from "./LogisticsDialog";
+import { CancelShiftDialog } from "./CancelShiftDialog";
 
 type Tab = "plan" | "details" | "notes" | "history" | "view";
 
@@ -31,9 +32,11 @@ export interface EventEditorProps {
   onChange?: (rec: EventRecord) => void;
   onDeleted?: (id: string) => void;
   onCreated?: () => void;
+  /** Ask the editor to open a dialog (from outside, e.g. a week card's Cancel button). */
+  request?: { dialog: "cancel"; n: number } | null;
 }
 
-export function EventEditor({ initial, mode, onClose, onChange, onDeleted, onCreated }: EventEditorProps) {
+export function EventEditor({ initial, mode, onClose, onChange, onDeleted, onCreated, request }: EventEditorProps) {
   const router = useRouter();
   const toast = useToast();
   const { settings, locations } = useCoach();
@@ -50,6 +53,10 @@ export function EventEditor({ initial, mode, onClose, onChange, onDeleted, onCre
   const timeline = useMemo(() => (isPlan && doc.blocks.length ? analyzePractice(doc.blocks, doc.targetMinutes) : null), [isPlan, doc.blocks, doc.targetMinutes]);
   const warnings = timeline ? summarizeIssues(timeline) : [];
   const publication = record.publication;
+
+  useEffect(() => {
+    if (request) setDialog(request.dialog);
+  }, [request]);
 
   // Keyboard: Ctrl/Cmd+S saves immediately.
   useEffect(() => {
@@ -235,7 +242,7 @@ export function EventEditor({ initial, mode, onClose, onChange, onDeleted, onCre
               <div role="menu" className="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-xl">
                 <MenuItem onClick={() => setDialog("duplicate")}>Duplicate to other dates…</MenuItem>
                 <MenuItem onClick={() => setDialog("template")}>Save as template…</MenuItem>
-                <MenuItem onClick={() => setDialog("cancel")}>{doc.status === "canceled" ? "Reinstate event…" : "Cancel event…"}</MenuItem>
+                <MenuItem onClick={() => setDialog("cancel")}>{doc.status === "canceled" ? "Reinstate event…" : isPlan ? "Cancel practice (move plans?)…" : "Cancel event…"}</MenuItem>
                 {record.live.present ? <MenuItem onClick={() => setDialog("logistics")}>Quick logistics update (publish now)…</MenuItem> : null}
                 {publication !== "draft" ? <MenuItem onClick={() => setDialog("unpublish")}>Unpublish (hide from students)</MenuItem> : null}
                 <MenuItem danger onClick={() => setDialog("delete")}>
@@ -397,7 +404,30 @@ export function EventEditor({ initial, mode, onClose, onChange, onDeleted, onCre
           <p className="mt-2 text-sm text-slate-700">Open History → Public changes to see what changed. Nothing has been published yet.</p>
         </Modal>
       ) : null}
-      {dialog === "cancel" ? <CancelDialog open doc={doc} published={publication !== "draft"} busy={busy} onClose={() => setDialog(null)} onConfirm={cancelEvent} /> : null}
+      {dialog === "cancel" && isPlan && doc.status !== "canceled" ? (
+        <CancelShiftDialog
+          record={record}
+          beforeLoad={async () => {
+            await ed.flush().catch(() => null);
+            return !ed.hasUnsaved();
+          }}
+          onClose={() => setDialog(null)}
+          onDone={(event, result) => {
+            ed.replaceFromServer(event);
+            setDialog(null);
+            router.refresh();
+            const moved = result.moved ? ` ${result.moved} plan${result.moved === 1 ? "" : "s"} moved forward${result.movedTo ? ` (this one to ${formatDateMedium(result.movedTo)})` : ""}.` : "";
+            const pub = result.published ? " Students see the update now." : " Not published yet.";
+            toast({
+              message: `Canceled ${formatDateMedium(doc.date)}.${moved}${pub}`,
+              tone: "success",
+              action: result.moved ? { label: "View week", onClick: () => router.push(`/coach/week?d=${doc.date}&${tq}`) } : undefined,
+            });
+          }}
+        />
+      ) : dialog === "cancel" ? (
+        <CancelDialog open doc={doc} published={publication !== "draft"} busy={busy} onClose={() => setDialog(null)} onConfirm={cancelEvent} />
+      ) : null}
       {dialog === "duplicate" ? (
       <DuplicateDialog
         open

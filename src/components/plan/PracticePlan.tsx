@@ -57,7 +57,11 @@ export function PracticePlan({ event, initialWeapon = "all", rememberWeapon, coa
   if (event.blocks.length === 0) {
     return (
       <p className="rounded-md border border-dashed border-slate-300 bg-white px-3 py-4 text-sm text-slate-600">
-        {event.kind === "practice" || event.kind === "recovery" ? "The practice plan hasn't been posted yet." : "No practice plan for this event."}
+        {event.status === "canceled"
+          ? "No practice this day."
+          : event.kind === "practice" || event.kind === "recovery"
+            ? "The practice plan hasn't been posted yet."
+            : "No practice plan for this event."}
       </p>
     );
   }

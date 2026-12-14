@@ -463,7 +463,7 @@ async function adoptLive(tx: Tx, actor: SessionUser | null, track: TrackRow, log
   }
 }
 
-async function publishInTx(tx: Tx, actor: SessionUser, season: SeasonRow, track: TrackRow, input: PublishInput): Promise<PublishResult> {
+export async function publishInTx(tx: Tx, actor: SessionUser, season: SeasonRow, track: TrackRow, input: PublishInput): Promise<PublishResult> {
   const rc = await computeReview(tx, season, track, input, true);
   const { review } = rc;
   if (input.mode === "replace" && !input.token) throw badRequest("Review the replacement before publishing it.");
@@ -687,40 +687,58 @@ export async function setCanceled(
       summary: input.canceled ? `Canceled${reason ? `: ${reason}` : ""}` : "Reinstated (cancellation removed)",
     });
     if (!season) return { published: false };
-    const live = await liveRow(tx, row.logicalId);
-    if (!live) return { published: false };
-    if (live.payload.status === next.status && live.payload.cancelReason === (input.canceled ? reason : "")) return { published: false };
-    const prevGen = await liveGenerationOf(tx, row.logicalId);
-    const reconciled = (await baselineFor(tx, track, row.logicalId)) >= prevGen;
-    const payload: PublicEvent = { ...live.payload, status: next.status, cancelReason: input.canceled ? reason : "", publishedAt: new Date().toISOString() };
-    const gen = await bumpGeneration(tx, season);
-    await writeLive(
-      tx,
-      season,
-      gen,
-      { logicalId: row.logicalId, payload, sourceRowId: live.sourceRowId, sourceTrackId: live.sourceTrackId, sourceVersion: live.sourceVersion, locationId: live.locationId },
-      { action: input.canceled ? "cancel" : "reinstate", actor, operationId: input.operationId },
-    );
-    if (reconciled) await setBaselines(tx, track.id, [row.logicalId], gen);
-    await recordRevision(tx, {
-      eventId: id,
-      version: updated.version,
-      action: "publish",
-      summary: input.canceled ? "Published the cancellation only (other edits stay private)" : "Published the reinstatement only (other edits stay private)",
-      snapshot: rowToDoc(updated),
-      userId: actor.id,
-    });
-    await logLive(tx, season, {
-      action: input.canceled ? "cancel" : "reinstate",
-      actor,
-      publicNote: input.canceled ? `Canceled: ${displayTitle(payload)} (${formatDateMedium(payload.date)})${reason ? ` — ${reason}` : ""}` : `Back on: ${displayTitle(payload)} (${formatDateMedium(payload.date)})`,
-      count: 1,
-      operationId: input.operationId,
-      details: { logicalId: row.logicalId },
-    });
-    return { published: true };
+    return { published: await publishStatusOnly(tx, actor, season, track, row, updated, { canceled: input.canceled, reason, operationId: input.operationId }) };
   });
   return (await getEvent(id))!;
+}
+
+/**
+ * Publish ONLY the canceled/reinstated status and reason of an event that is
+ * already public. Other unpublished edits to the working copy stay private.
+ */
+export async function publishStatusOnly(
+  tx: Tx,
+  actor: SessionUser,
+  season: SeasonRow,
+  track: TrackRow,
+  row: EventRow,
+  updated: EventRow,
+  input: { canceled: boolean; reason: string; operationId?: string | null },
+): Promise<boolean> {
+  const { canceled, reason } = input;
+  const status = canceled ? "canceled" : "scheduled";
+  const live = await liveRow(tx, row.logicalId);
+  if (!live) return false;
+  if (live.payload.status === status && live.payload.cancelReason === (canceled ? reason : "")) return false;
+  const prevGen = await liveGenerationOf(tx, row.logicalId);
+  const reconciled = (await baselineFor(tx, track, row.logicalId)) >= prevGen;
+  const payload: PublicEvent = { ...live.payload, status, cancelReason: canceled ? reason : "", publishedAt: new Date().toISOString() };
+  const gen = await bumpGeneration(tx, season);
+  await writeLive(
+    tx,
+    season,
+    gen,
+    { logicalId: row.logicalId, payload, sourceRowId: live.sourceRowId, sourceTrackId: live.sourceTrackId, sourceVersion: live.sourceVersion, locationId: live.locationId },
+    { action: canceled ? "cancel" : "reinstate", actor, operationId: input.operationId },
+  );
+  if (reconciled) await setBaselines(tx, track.id, [row.logicalId], gen);
+  await recordRevision(tx, {
+    eventId: row.id,
+    version: updated.version,
+    action: "publish",
+    summary: canceled ? "Published the cancellation only (other edits stay private)" : "Published the reinstatement only (other edits stay private)",
+    snapshot: rowToDoc(updated),
+    userId: actor.id,
+  });
+  await logLive(tx, season, {
+    action: canceled ? "cancel" : "reinstate",
+    actor,
+    publicNote: canceled ? `Canceled: ${displayTitle(payload)} (${formatDateMedium(payload.date)})${reason ? ` — ${reason}` : ""}` : `Back on: ${displayTitle(payload)} (${formatDateMedium(payload.date)})`,
+    count: 1,
+    operationId: input.operationId,
+    details: { logicalId: row.logicalId },
+  });
+  return true;
 }
 
 // ---------------------------------------------------------------------------

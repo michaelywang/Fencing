@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, type Tx } from "@/server/db";
-import { events, locations, logicalEvents, phases, seasons, templates, tracks, users } from "@/server/db/schema";
+import { clearBatches, eventRevisions, events, locations, logicalEvents, media, phases, seasons, templates, tracks, users } from "@/server/db/schema";
 import { importFileSchema, IMPORT_FORMAT, IMPORT_VERSION, PLANNING_EXPORT_VERSION, type ImportBlock, type ImportFile } from "@/lib/importFormat";
 import { drillInputSchema, eventDocSchema, templateInputSchema, type Block, type EventDoc } from "@/lib/schemas";
 import { sequenceBlocks } from "@/lib/sequencing";
@@ -11,8 +11,12 @@ import { addMinutesToTime, minutesBetween } from "@/lib/dates";
 import { newBlockId } from "@/lib/practice";
 import { PLAN_KINDS, DEFAULT_PRACTICE_MINUTES } from "@/lib/constants";
 import { WEAPONS, type Weapon } from "@/lib/weapons";
+import { slugify, type Curriculum } from "@/lib/curriculum";
+import type { EventKind } from "@/lib/constants";
 import type { SessionUser } from "@/server/auth/sessions";
-import { createEventTx, isUuid, listTrackEvents, saveEventTx } from "./events";
+import { createEventTx, isUuid, listTrackEvents, rowToDoc, saveEventTx } from "./events";
+import { getCurriculum, resolveCurriculumRef, upsertThemesFromImport } from "./curriculum";
+import { saveMedia } from "./media";
 import { createDrillTx, createTemplateTx, listDrills, listTemplates, updateDrillTx } from "./library";
 import { getSettings, listLocations } from "./settings";
 import { MAX_BULK_ROWS, listWorkspaces, lockTrack, pickDefaultSeason } from "./scope";
@@ -20,7 +24,7 @@ import { audit } from "@/server/audit";
 import { canonicalJson } from "@/server/live/hash";
 import { todayInTimeZone } from "@/lib/dates";
 
-export type ImportCountKey = "locations" | "drills" | "templates" | "seasons" | "phases" | "events";
+export type ImportCountKey = "themes" | "locations" | "drills" | "templates" | "seasons" | "phases" | "events";
 
 export interface ImportReport {
   dryRun: boolean;
@@ -37,18 +41,44 @@ export interface ImportReport {
   warnings: string[];
   errors: string[];
   eventDates: string[];
+  /** "future" (default): only today and later are changed. "all": past dates can change too. */
+  scope: ImportScope;
+  today: string | null;
+  /** The file replaces this track's plans in scope: events of the file's kinds that are not in it go to Trash. */
+  replace: boolean;
+  /** Events in the file dated before today that were left out (scope "future"). */
+  skippedPast: number;
+  /** Past (or already logged) events of this track the file would have changed; left as they are. */
+  keptPast: string[];
+  /** This track's events moved to Trash because the file replaces them (one restorable batch). */
+  removed: Array<{ date: string; title: string; kind: string }>;
+  removedBatchId: string | null;
+  /** Curriculum theme/category changes (themes are shared by all tracks). */
+  curriculumChanges: string[];
+  images: { linked: number; missing: string[] };
 }
+
+export type ImportScope = "future" | "all";
 
 export interface ImportOptions {
   dryRun: boolean;
   trackId: string;
   /** Explicit opt-in to change the shared library/locations/season (separately reviewed in the dry run). */
   updateShared?: boolean;
+  /** Default "future": past practices stay exactly as they are. */
+  scope?: ImportScope;
+  /** Replace this track's events (of the kinds in the file, within the scope) that are not in the file. */
+  replace?: boolean;
+  /** Pictures uploaded with the import: file name → media id. */
+  images?: Record<string, string>;
+  /** Picture files to store as part of this import (CLI; rolled back with a dry run). */
+  imageFiles?: Array<{ name: string; data: Buffer }>;
 }
 
 class ImportRollback extends Error {}
 
 const emptyCounts = (): ImportReport["counts"] => ({
+  themes: { created: 0, updated: 0, unchanged: 0 },
   locations: { created: 0, updated: 0, unchanged: 0 },
   drills: { created: 0, updated: 0, unchanged: 0 },
   templates: { created: 0, updated: 0, unchanged: 0 },
@@ -57,7 +87,13 @@ const emptyCounts = (): ImportReport["counts"] => ({
   events: { created: 0, updated: 0, unchanged: 0 },
 });
 
-function drillInputFromImport(d: NonNullable<ImportFile["drills"]>[number]) {
+interface Resolved {
+  themeId: string | null;
+  categoryId: string | null;
+  imageId: string | null;
+}
+
+function drillInputFromImport(d: NonNullable<ImportFile["drills"]>[number], extra: Resolved = { themeId: null, categoryId: null, imageId: null }) {
   return {
     title: d.title,
     weapons: d.weapons ?? [],
@@ -83,12 +119,106 @@ function drillInputFromImport(d: NonNullable<ImportFile["drills"]>[number]) {
       work: d.work ?? "",
       rest: d.rest ?? "",
       links: d.links ?? [],
+      summary: d.summary ?? "",
+      diagram: d.diagram ?? "",
+      imageId: extra.imageId,
+      themeId: extra.themeId,
+      categoryId: extra.categoryId,
     },
   };
 }
 
+/** Resolves curriculum references and pictures named in the file. */
+interface ResourceCtx {
+  curriculum: Curriculum;
+  /** Explicit `image` reference → media id (null = not found). */
+  images: Map<string, string | null>;
+  /** Pictures uploaded with this import, by slug of the file name (auto-link by drill key or title). */
+  auto: Map<string, string>;
+  report: ImportReport;
+}
+
+function resolveExtras(
+  ctx: ResourceCtx,
+  lanes: readonly Weapon[] | "shared",
+  item: { curriculum?: string | { theme: string; category?: string }; image?: string; title?: string; drill?: string; key?: string },
+  base: { themeId: string | null; categoryId: string | null; imageId: string | null } | null,
+  where: string,
+): Resolved {
+  let themeId = base?.themeId ?? null;
+  let categoryId = base?.categoryId ?? null;
+  if (item.curriculum) {
+    const r = resolveCurriculumRef(ctx.curriculum, lanes, item.curriculum);
+    if (r) {
+      themeId = r.themeId;
+      categoryId = r.categoryId;
+    } else {
+      const label = typeof item.curriculum === "string" ? item.curriculum : `${item.curriculum.theme}${item.curriculum.category ? ` / ${item.curriculum.category}` : ""}`;
+      ctx.report.warnings.push(`${where}: theme “${label}” was not found for ${lanes === "shared" ? "all weapons" : lanes.join(", ")}; the drill is left without a theme.`);
+    }
+  }
+  let imageId = base?.imageId ?? null;
+  if (item.image) {
+    const id = ctx.images.get(item.image) ?? null;
+    if (id) {
+      imageId = id;
+      ctx.report.images.linked++;
+    } else if (!ctx.report.images.missing.includes(item.image)) ctx.report.images.missing.push(item.image);
+  } else if (!imageId && ctx.auto.size) {
+    for (const k of [item.key, item.drill, item.title]) {
+      const id = k ? ctx.auto.get(slugify(k)) : undefined;
+      if (id) {
+        imageId = id;
+        ctx.report.images.linked++;
+        break;
+      }
+    }
+  }
+  return { themeId, categoryId, imageId };
+}
+
+const baseName = (f: string) => f.replace(/^.*[\\/]/, "").replace(/\.[a-z0-9]+$/i, "");
+
+/** Looks up every picture the file names: uploaded with this import, an existing media id, or an earlier upload's file name. */
+async function loadImages(tx: Tx, file: ImportFile, uploaded: Record<string, string> | undefined): Promise<{ images: Map<string, string | null>; auto: Map<string, string> }> {
+  const refs = new Set<string>();
+  const addRef = (x: { image?: string } | undefined) => x?.image && refs.add(x.image);
+  for (const d of file.drills ?? []) addRef(d);
+  for (const t of file.templates ?? []) for (const b of t.blocks ?? []) addRef(b);
+  for (const e of file.events ?? []) for (const b of e.blocks ?? []) addRef(b);
+  const upIds = Object.values(uploaded ?? {}).filter((v) => isUuid(v));
+  const upRows = upIds.length ? await tx.select({ id: media.id, filename: media.filename }).from(media).where(inArray(media.id, upIds)) : [];
+  const valid = new Set(upRows.map((r) => r.id));
+  const byUploadName = new Map<string, string>();
+  const auto = new Map<string, string>();
+  for (const [name, id] of Object.entries(uploaded ?? {})) {
+    if (!valid.has(id)) continue;
+    byUploadName.set(name.toLowerCase(), id);
+    byUploadName.set(baseName(name).toLowerCase(), id);
+    auto.set(slugify(baseName(name)), id);
+  }
+  const images = new Map<string, string | null>();
+  const unresolved: string[] = [];
+  const directIds = [...refs].filter((r) => isUuid(r));
+  const direct = directIds.length ? new Set((await tx.select({ id: media.id }).from(media).where(inArray(media.id, directIds))).map((r) => r.id)) : new Set<string>();
+  for (const r of refs) {
+    const id = byUploadName.get(r.toLowerCase()) ?? byUploadName.get(baseName(r).toLowerCase()) ?? (direct.has(r) ? r : null);
+    if (id) images.set(r, id);
+    else unresolved.push(r);
+  }
+  if (unresolved.length) {
+    const rows = await tx
+      .select({ id: media.id, filename: media.filename })
+      .from(media)
+      .where(inArray(sql`lower(${media.filename})`, unresolved.map((u) => u.toLowerCase())))
+      .orderBy(desc(media.createdAt));
+    for (const r of unresolved) images.set(r, rows.find((x) => x.filename.toLowerCase() === r.toLowerCase())?.id ?? null);
+  }
+  return { images, auto };
+}
+
 /** Builds blocks: resolves drill keys into snapshots, applies overrides, auto-sequences missing starts. */
-function buildBlocks(input: ImportBlock[] | undefined, drillsByKey: Map<string, LibraryDrill>, warnings: string[], where: string): Block[] {
+function buildBlocks(input: ImportBlock[] | undefined, drillsByKey: Map<string, LibraryDrill>, warnings: string[], where: string, rctx: ResourceCtx): Block[] {
   if (!input?.length) return [];
   const prepared = input.map((b) => {
     const scope: "shared" | "weapon" = b.lane === "shared" ? "shared" : "weapon";
@@ -107,6 +237,7 @@ function buildBlocks(input: ImportBlock[] | undefined, drillsByKey: Map<string, 
     const b = p.b;
     const base = p.base;
     const pick = <T,>(override: T | undefined, fallback: T): T => (override !== undefined ? override : fallback);
+    const extra = resolveExtras(rctx, p.scope === "shared" ? "shared" : p.weapons, b, base ? { themeId: base.themeId, categoryId: base.categoryId, imageId: base.imageId } : null, `${where}, block “${b.title ?? base?.title ?? i + 1}”`);
     return {
       id: newBlockId(),
       scope: p.scope,
@@ -137,9 +268,9 @@ function buildBlocks(input: ImportBlock[] | undefined, drillsByKey: Map<string, 
       links: pick(b.links, base?.links ?? []),
       summary: pick(b.summary, base?.summary ?? ""),
       diagram: pick(b.diagram, base?.diagram ?? ""),
-      imageId: base?.imageId ?? null,
-      themeId: base?.themeId ?? null,
-      categoryId: base?.categoryId ?? null,
+      imageId: extra.imageId,
+      themeId: extra.themeId,
+      categoryId: extra.categoryId,
       done: null,
     } satisfies Block;
   });
@@ -170,6 +301,15 @@ export async function runImport(actor: SessionUser, raw: unknown, opts: ImportOp
     warnings: [],
     errors: [],
     eventDates: [],
+    scope: opts.scope === "all" ? "all" : "future",
+    today: null,
+    replace: !!opts.replace,
+    skippedPast: 0,
+    keptPast: [],
+    removed: [],
+    removedBatchId: null,
+    curriculumChanges: [],
+    images: { linked: 0, missing: [] },
   };
   if (!parsed.success) {
     report.errors = parsed.error.issues.slice(0, 30).map((i) => `${i.path.join(".") || "(file)"}: ${i.message}`);
@@ -190,7 +330,7 @@ export async function runImport(actor: SessionUser, raw: unknown, opts: ImportOp
       await importTx(tx, actor, file, report, opts);
       if (report.errors.length) throw new ImportRollback();
       if (opts.dryRun) throw new ImportRollback();
-      await audit(tx, actor.id, "import.applied", { trackId: opts.trackId, sharedMode: report.sharedMode, counts: report.counts });
+      await audit(tx, actor.id, "import.applied", { trackId: opts.trackId, sharedMode: report.sharedMode, scope: report.scope, replace: report.replace, removed: report.removed.length, counts: report.counts });
     });
   } catch (err) {
     if (!(err instanceof ImportRollback)) {
@@ -219,6 +359,25 @@ async function importTx(tx: Tx, actor: SessionUser, file: ImportFile, report: Im
   report.target = { seasonId: season.id, seasonName: season.name, trackId: track.id, trackName: track.name };
   const shared = !!opts.updateShared;
   const settings = await getSettings(tx);
+  const today = todayInTimeZone(settings.timezone);
+  report.today = today;
+  const pastLocked = report.scope === "future";
+
+  // ---- Curriculum themes (shared by every track; the coach asked imports to create/modify them).
+  if (file.themes?.length) {
+    const r = await upsertThemesFromImport(tx, file.themes);
+    report.counts.themes = { created: r.created, updated: r.updated, unchanged: r.unchanged };
+    report.curriculumChanges.push(...r.lines);
+  }
+  const uploaded = { ...(opts.images ?? {}) };
+  for (const f of opts.imageFiles ?? []) {
+    try {
+      uploaded[f.name] = (await saveMedia(actor, f.data, f.name, tx)).id;
+    } catch (err) {
+      report.warnings.push(`Picture “${f.name}” was not stored: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  const rctx: ResourceCtx = { curriculum: await getCurriculum(tx), ...(await loadImages(tx, file, uploaded)), report };
 
   // ---- Locations (shared). Reused when they match; changes only with the explicit shared choice.
   const locs = await listLocations({ includeArchived: true }, tx);
@@ -267,7 +426,7 @@ async function importTx(tx: Tx, actor: SessionUser, file: ImportFile, report: Im
       continue;
     }
     seenDrillKeys.add(d.key);
-    const input = drillInputFromImport(d);
+    const input = drillInputFromImport(d, resolveExtras(rctx, d.weapons?.length ? d.weapons : [...WEAPONS], d, null, `Drill “${d.title}”`));
     const local = localByKey.get(d.key);
     const sharedDrill = sharedByKey.get(d.key);
     if (shared && !local) {
@@ -310,7 +469,7 @@ async function importTx(tx: Tx, actor: SessionUser, file: ImportFile, report: Im
   for (const t of visibleTemplates) if (t.externalRef) templatesByKey.set(t.externalRef, { doc: t.doc as Partial<EventDoc>, name: t.name });
   for (const t of tLocal.values()) templatesByKey.set(t.externalRef!, { doc: t.doc as Partial<EventDoc>, name: t.name });
   for (const t of file.templates ?? []) {
-    const blocks = buildBlocks(t.blocks, drillsByKey, report.warnings, `Template “${t.name}”`);
+    const blocks = buildBlocks(t.blocks, drillsByKey, report.warnings, `Template “${t.name}”`, rctx);
     const loc = resolveLocation(t.location, locs);
     const docInput = {
       kind: "practice" as const,
@@ -406,6 +565,7 @@ async function importTx(tx: Tx, actor: SessionUser, file: ImportFile, report: Im
     else keys.set(e.key, i);
   }
   const outside: string[] = [];
+  const keep = new Set<string>();
   for (const [index, e] of (file.events ?? []).entries()) {
     const where = `Event ${index + 1} (${e.date}${e.title ? ` “${e.title}”` : ""})`;
     const tpl = e.template ? templatesByKey.get(e.template) ?? null : null;
@@ -413,7 +573,11 @@ async function importTx(tx: Tx, actor: SessionUser, file: ImportFile, report: Im
     const loc = resolveLocation(e.location, locs);
     if (e.location && !loc) report.warnings.push(`${where}: location “${e.location}” is not in the locations list; saved as venue text.`);
     const isPlan = PLAN_KINDS.includes(e.kind);
-    const blocks = e.blocks ? buildBlocks(e.blocks, drillsByKey, report.warnings, where) : (tpl?.doc.blocks ?? []).map((b) => ({ ...b, id: newBlockId() }));
+    if (pastLocked && e.date < today) {
+      report.skippedPast++;
+      continue;
+    }
+    const blocks = e.blocks ? buildBlocks(e.blocks, drillsByKey, report.warnings, where, rctx) : (tpl?.doc.blocks ?? []).map((b) => ({ ...b, id: newBlockId() }));
     const start = e.start !== undefined ? e.start : tpl?.doc.startTime ?? (isPlan ? settings.defaultPracticeStart : null);
     const target = e.targetMinutes ?? tpl?.doc.targetMinutes ?? (isPlan ? settings.defaultPracticeMinutes : DEFAULT_PRACTICE_MINUTES);
     const end = e.end !== undefined ? e.end : start && isPlan ? addMinutesToTime(start, target) : tpl?.doc.endTime ?? null;
@@ -454,6 +618,7 @@ async function importTx(tx: Tx, actor: SessionUser, file: ImportFile, report: Im
       blocks,
       privateNotes: e.privateNotes ?? tpl?.doc.privateNotes ?? "",
       completedNotes: e.completedNotes ?? "",
+      anchor: e.anchor ?? false,
     };
     const doc = eventDocSchema.safeParse(docInput);
     if (!doc.success) {
@@ -465,9 +630,16 @@ async function importTx(tx: Tx, actor: SessionUser, file: ImportFile, report: Im
         report.warnings.push(`${where}: ${issue.message}${issue.weapons.length < 3 ? ` (${issue.weapons.join(", ")})` : ""}`);
       }
     }
-    report.eventDates.push(e.date);
     const existing = e.key ? await findEventByKey(tx, track.id, e.key) : null;
+    if (existing && pastLocked && isProtected(existing, today)) {
+      // Past practices (and ones already logged) stay exactly as they happened.
+      keep.add(existing.id);
+      report.keptPast.push(`${existing.date} “${existing.title || e.title || e.key}”`);
+      continue;
+    }
+    report.eventDates.push(e.date);
     if (existing) {
+      keep.add(existing.id);
       report.identity.matchedInTrack++;
       // Keep block ids stable when the plan content is unchanged so re-imports are no-ops.
       const { changed } = await saveEventTx(tx, actor, existing.id, null, reuseBlockIds(doc.data, existing), { action: "import", summary: "Updated by import" });
@@ -480,13 +652,86 @@ async function importTx(tx: Tx, actor: SessionUser, file: ImportFile, report: Im
         report.identity.reusedFromTrash++;
         report.conflicts.push(`${where}: key “${e.key}” matches an item in Trash; the new event takes over its public identity. Restoring the old one later will ask you to choose (replace / keep both).`);
       } else report.identity.brandNew++;
-      await createEventTx(tx, actor, doc.data, { trackId: track.id, logicalId: identity.logicalId, action: "import", summary: "Created by import", externalRef: e.key ?? null });
+      const created = await createEventTx(tx, actor, doc.data, { trackId: track.id, logicalId: identity.logicalId, action: "import", summary: "Created by import", externalRef: e.key ?? null });
+      keep.add(created.id);
       report.counts.events.created++;
     }
   }
+  if (opts.replace) await replaceMissing(tx, actor, track, season.id, file, report, keep, today);
   if (outside.length) {
     report.warnings.push(`${outside.length} event${outside.length === 1 ? " is" : "s are"} outside the season dates (${season.startDate} → ${season.endDate}); ${outside.length === 1 ? "it is" : "they are"} still imported into this season.`);
   }
+}
+
+/** A track event that has happened: dated before today, or with a practice log. */
+function isProtected(row: typeof events.$inferSelect, today: string): boolean {
+  if (row.date < today) return true;
+  const doc = rowToDoc(row);
+  return !!doc.completedNotes.trim() || doc.blocks.some((b) => b.done !== null);
+}
+
+/**
+ * "Replace" import: this track's events of the kinds in the file that the file
+ * does not contain go to Trash as ONE restorable batch. With scope "future",
+ * only today-and-later events without a practice log are considered.
+ */
+async function replaceMissing(
+  tx: Tx,
+  actor: SessionUser,
+  track: { id: string },
+  seasonId: string,
+  file: ImportFile,
+  report: ImportReport,
+  keep: Set<string>,
+  today: string,
+) {
+  const kinds = [...new Set((file.events ?? []).map((e) => e.kind))] as EventKind[];
+  if (!kinds.length) return;
+  const rows = await tx
+    .select()
+    .from(events)
+    .where(and(eq(events.trackId, track.id), isNull(events.deletedAt), inArray(events.kind, kinds)))
+    .orderBy(asc(events.date))
+    .for("update");
+  const gone = rows.filter((r) => !keep.has(r.id) && (report.scope === "all" || !isProtected(r, today)));
+  if (!gone.length) return;
+  if (gone.length > MAX_BULK_ROWS) {
+    report.errors.push(`This import would move ${gone.length} events to Trash; at most ${MAX_BULK_ROWS} at once. Clear the track first, then import.`);
+    return;
+  }
+  const scope = { seasonId, from: report.scope === "all" ? null : today, to: null, kinds };
+  const [batch] = await tx
+    .insert(clearBatches)
+    .values({
+      seasonId,
+      trackId: track.id,
+      userId: actor.id,
+      target: "import",
+      scope,
+      counts: { events: gone.length, phases: 0, drills: 0, templates: 0, publicEvents: 0, publicPhases: 0 },
+      items: { events: gone.map((r) => r.id), phases: [], drills: [], templates: [] },
+    })
+    .returning({ id: clearBatches.id });
+  const ids = gone.map((r) => r.id);
+  // Versions move forward so a delayed autosave of a replaced event is rejected, even after a restore.
+  await tx
+    .update(events)
+    .set({ deletedAt: sql`now()`, deletedBy: actor.id, clearBatchId: batch.id, version: sql`${events.version} + 1` })
+    .where(inArray(events.id, ids));
+  for (let i = 0; i < gone.length; i += 200) {
+    await tx.insert(eventRevisions).values(
+      gone.slice(i, i + 200).map((r) => ({
+        eventId: r.id,
+        version: r.version + 1,
+        action: "clear",
+        summary: "Moved to Trash: not in the imported plan that replaced this track's schedule",
+        snapshot: rowToDoc(r),
+        userId: actor.id,
+      })),
+    );
+  }
+  report.removedBatchId = batch.id;
+  report.removed = gone.map((r) => ({ date: r.date, title: r.title, kind: r.kind }));
 }
 
 /** Positional block-id reuse for template documents. */

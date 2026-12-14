@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { runImport, exportAll } from "@/server/services/transfer";
@@ -14,6 +14,12 @@ import type { SessionUser } from "@/server/auth/sessions";
 const listEvents = (r: { from: string; to: string }) => listEventsSvc({ trackId: TRACK_A, ...r });
 const publishEvents = (actor: SessionUser, ids: string[]) => publish(actor, { trackId: TRACK_A, mode: "selected", rowIds: ids });
 
+// The example file's dates (December 2026) must be "today or later" for the default import scope.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-01T15:00:00Z"));
+});
+afterAll(() => vi.useRealTimers());
 beforeEach(resetDb);
 const example = JSON.parse(fs.readFileSync(path.resolve("public/examples/gl-fencing-import-example.json"), "utf8"));
 

@@ -4,9 +4,10 @@ import { discardDraftChanges, publish, saveAndPublish, setCanceled, unpublishEve
 import { undeleteEvent } from "@/server/services/trash";
 import { createTemplateFromEvent } from "@/server/services/library";
 import { notFound } from "@/server/errors";
-import { bool, optNum, publishResolutions, str, type Body } from "@/server/apiInput";
+import { bool, idList, optNum, optUuid, publishResolutions, str, versionMap, type Body } from "@/server/apiInput";
+import { cancelAndShift, previewShift } from "@/server/services/shift";
 
-/** Event workflow actions: publish, unpublish, discard, cancel, move, duplicate, restore, undelete, template. */
+/** Event workflow actions: publish, unpublish, discard, cancel, shift-preview, cancel-shift, move, duplicate, restore, undelete, template. */
 export const POST = apiRoute<{ id: string; action: string }>("coach", async ({ req, user, params }) => {
   const body = await readJson<Body>(req);
   const id = params.id;
@@ -38,6 +39,27 @@ export const POST = apiRoute<{ id: string; action: string }>("coach", async ({ r
           operationId,
         }),
       };
+    case "shift-preview":
+      return {
+        preview: await previewShift(id, {
+          until: str(body.until, 10) || null,
+          keep: body.keep === undefined || body.keep === null ? null : idList(body.keep, 100),
+        }),
+      };
+    case "cancel-shift": {
+      const publishMode = body.publish === "all" || body.publish === "cancel" ? body.publish : "none";
+      const result = await cancelAndShift(user, id, {
+        reason: str(body.reason, 300),
+        drop: optUuid(body.drop),
+        until: str(body.until, 10) || null,
+        keep: body.keep === undefined || body.keep === null ? null : idList(body.keep, 100),
+        expectChain: body.expectChain === undefined || body.expectChain === null ? null : idList(body.expectChain, 100),
+        versions: versionMap(body.versions) ?? null,
+        publish: publishMode,
+        operationId,
+      });
+      return { result, event: await getEvent(id) };
+    }
     case "move":
       return { event: await moveEvent(user, id, { baseVersion: Number(body.baseVersion), date: str(body.date, 10) }) };
     case "duplicate":

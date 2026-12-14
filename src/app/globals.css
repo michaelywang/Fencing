@@ -130,17 +130,20 @@ body {
   color: var(--color-shared-on, #fff);
 }
 
-/* Native dialog styling */
-dialog {
-  padding: 0;
-  border: none;
-  border-radius: 0.75rem;
-  max-width: min(640px, calc(100vw - 2rem));
-  width: 100%;
-  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.35);
-}
-dialog::backdrop {
-  background: rgb(15 23 42 / 0.45);
+/* Native dialog styling (in the base layer so utility classes such as a wider max-width can override it) */
+@layer base {
+  dialog {
+    margin: auto;
+    padding: 0;
+    border: none;
+    border-radius: 0.75rem;
+    max-width: min(640px, calc(100vw - 2rem));
+    width: 100%;
+    box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.35);
+  }
+  dialog::backdrop {
+    background: rgb(15 23 42 / 0.45);
+  }
 }
 
 details > summary {

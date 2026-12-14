@@ -79,7 +79,7 @@ describe("1 · tracks: faithful duplicate, isolation, A stays publicly unchanged
     await saveEvent(coach, bRows[0].id, { baseVersion: bRows[0].version, doc: { ...bRows[0], theme: "B experiment" } });
     await createPhase(coach, { seasonId: SEASON_ID, trackId: B, name: "B-only phase", startDate: "2026-12-01", endDate: "2026-12-31" });
     const sharedBefore = await listDrills();
-    const imp = await runImport(coach, { format: "gl-fencing-plan", version: 1, drills: [{ key: "b-drill", title: "B drill" }], events: [{ key: "b-1", date: "2026-12-02", blocks: [{ lane: "shared", drill: "b-drill", duration: 150 }] }] }, { dryRun: false, trackId: B });
+    const imp = await runImport(coach, { format: "gl-fencing-plan", version: 1, drills: [{ key: "b-drill", title: "B drill" }], events: [{ key: "b-1", date: "2026-12-02", blocks: [{ lane: "shared", drill: "b-drill", duration: 150 }] }] }, { dryRun: false, scope: "all", trackId: B });
     expect(imp.ok).toBe(true);
     expect(await listDrills()).toEqual(sharedBefore); // shared library untouched
     expect((await listDrills({ trackId: B })).some((d) => d.title === "B drill")).toBe(true);
@@ -351,9 +351,9 @@ describe("8 · imports into tracks: same keys, idempotency, re-import after clea
   it("keeps A and B independent, re-imports idempotently, and handles clear → re-import → restore collisions", async () => {
     const coach = await makeUser();
     const { trackId: B } = await createTrack(coach, { seasonId: SEASON_ID, name: "Track B", mode: "empty" });
-    const ra = await runImport(coach, file, { dryRun: false, trackId: TRACK_A });
+    const ra = await runImport(coach, file, { dryRun: false, scope: "all", trackId: TRACK_A });
     expect(ra.target).toMatchObject({ trackId: TRACK_A, trackName: "Track A" });
-    const rb = await runImport(coach, { ...file, events: file.events.map((e) => ({ ...e, theme: "Plan B" })) }, { dryRun: false, trackId: B });
+    const rb = await runImport(coach, { ...file, events: file.events.map((e) => ({ ...e, theme: "Plan B" })) }, { dryRun: false, scope: "all", trackId: B });
     expect(rb.identity.sharedWithOtherTracks).toBe(2); // same keys → same logical events (one public link each)
     const a = await listTrackEvents(TRACK_A);
     const b = await listTrackEvents(B);
@@ -362,12 +362,12 @@ describe("8 · imports into tracks: same keys, idempotency, re-import after clea
     expect(b.map((e) => e.logicalId)).toEqual(a.map((e) => e.logicalId));
     expect(await listDrills()).toEqual([]); // drills are track-only by default
 
-    const again = await runImport(coach, file, { dryRun: false, trackId: TRACK_A });
+    const again = await runImport(coach, file, { dryRun: false, scope: "all", trackId: TRACK_A });
     expect(again.counts.events).toMatchObject({ created: 0, updated: 0, unchanged: 2 });
     expect(again.counts.drills).toMatchObject({ created: 0, updated: 0, unchanged: 1 });
 
     const { result } = await clear(coach, TRACK_A, "track", null, { includeResources: true });
-    const re = await runImport(coach, file, { dryRun: false, trackId: TRACK_A });
+    const re = await runImport(coach, file, { dryRun: false, scope: "all", trackId: TRACK_A });
     expect(re.ok).toBe(true);
     expect(re.counts.events.created).toBe(2);
     expect(re.identity.reusedFromTrash).toBe(2);
@@ -407,7 +407,7 @@ describe("8 · imports into tracks: same keys, idempotency, re-import after clea
     const r = await runImport(
       coach,
       { format: "gl-fencing-plan", version: 1, events: [{ key: bEv.id, date: "2026-11-09", theme: "via row id" }, { key: otherSeason.logicalId, date: "2026-11-10", theme: "via other season" }] },
-      { dryRun: false, trackId: TRACK_A },
+      { dryRun: false, scope: "all", trackId: TRACK_A },
     );
     expect(r.ok).toBe(true);
     expect(r.counts.events.created).toBe(2);
@@ -416,14 +416,14 @@ describe("8 · imports into tracks: same keys, idempotency, re-import after clea
     const a = await listTrackEvents(TRACK_A);
     expect(a.some((e) => e.logicalId === otherSeason.logicalId)).toBe(false);
     // a key equal to a logical id of THIS season links the variant to that identity
-    const r2 = await runImport(coach, { format: "gl-fencing-plan", version: 1, events: [{ key: bEv.logicalId, date: "2026-11-09", theme: "A variant" }] }, { dryRun: false, trackId: TRACK_A });
+    const r2 = await runImport(coach, { format: "gl-fencing-plan", version: 1, events: [{ key: bEv.logicalId, date: "2026-11-09", theme: "A variant" }] }, { dryRun: false, scope: "all", trackId: TRACK_A });
     expect(r2.counts.events.created).toBe(1);
     expect((await listTrackEvents(TRACK_A)).some((e) => e.logicalId === bEv.logicalId)).toBe(true);
   });
 
   it("an import with errors saves nothing (no partial plan) and dry runs never touch the public schedule", async () => {
     const coach = await makeUser();
-    const bad = await runImport(coach, { format: "gl-fencing-plan", version: 1, events: [{ key: "ok", date: "2026-11-09" }, { key: "ok", date: "2026-11-10" }] }, { dryRun: false, trackId: TRACK_A });
+    const bad = await runImport(coach, { format: "gl-fencing-plan", version: 1, events: [{ key: "ok", date: "2026-11-09" }, { key: "ok", date: "2026-11-10" }] }, { dryRun: false, scope: "all", trackId: TRACK_A });
     expect(bad.ok).toBe(false);
     expect(await listTrackEvents(TRACK_A)).toHaveLength(0);
     const shared = await runImport(coach, { ...file }, { dryRun: true, trackId: TRACK_A, updateShared: true });

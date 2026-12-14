@@ -167,6 +167,7 @@ const FIELD_LABELS: Record<string, string> = {
   meet: "meet details",
   links: "links",
   blocks: "practice plan",
+  anchor: "anchor day",
   privateNotes: "private notes",
   completedNotes: "completed notes",
 };
