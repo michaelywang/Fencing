@@ -5,6 +5,7 @@ export interface PhaseLite {
   endDate: string;
   focus: string;
   color: string;
+  kind?: string;
 }
 
 export const PHASE_CLASSES: Record<string, { bar: string; soft: string; text: string }> = {
@@ -21,3 +22,5 @@ export const phaseClass = (color: string) => PHASE_CLASSES[color] ?? PHASE_CLASS
 export function phaseOn(phases: readonly PhaseLite[], date: string): PhaseLite | null {
   return phases.find((p) => p.startDate <= date && p.endDate >= date) ?? null;
 }
+
+export { isBreakPhase } from "@/lib/phases";

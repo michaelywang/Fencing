@@ -2,14 +2,21 @@ import Link from "next/link";
 import { Wordmark } from "@/components/Logo";
 import { PublicNav } from "@/components/public/PublicNav";
 import { getPublicMeta } from "@/server/services/public";
+import { getSettings } from "@/server/services/settings";
+import { getCurriculum } from "@/server/services/curriculum";
+import { AppearanceStyle } from "@/components/AppearanceStyle";
+import { CurriculumProvider } from "@/components/CurriculumContext";
+import { resolvePalette } from "@/lib/appearance";
 import { formatTimestamp } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
-  const meta = await getPublicMeta();
+  const [meta, settings, curriculum] = await Promise.all([getPublicMeta(), getSettings(), getCurriculum()]);
   return (
-    <div className="flex min-h-dvh flex-col">
+    <CurriculumProvider value={curriculum}>
+    <div className="flex min-h-dvh flex-col" data-selection={resolvePalette(settings.appearance).selection}>
+      <AppearanceStyle appearance={settings.appearance} />
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">
         Skip to content
       </a>
@@ -39,5 +46,6 @@ export default async function PublicLayout({ children }: { children: React.React
         </div>
       </footer>
     </div>
+    </CurriculumProvider>
   );
 }

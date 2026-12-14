@@ -6,7 +6,8 @@ import { appliesToWeapon, sortBlocks } from "@/lib/timeline";
 import { PLAN_KINDS } from "@/lib/constants";
 import type { ViewBlock, ViewEvent } from "@/lib/view";
 import { LANE_CLASSES, WEAPONS, type Lane, type WeaponFilter } from "@/lib/weapons";
-import { phaseClass, phaseOn, type PhaseLite } from "./phases";
+import { isBreakPhase, phaseClass, phaseOn, type PhaseLite } from "./phases";
+import { ThemeDot } from "@/components/curriculum/ThemeDot";
 
 export interface WeekViewProps {
   weekStart: string;
@@ -23,6 +24,7 @@ export function defaultBlockLine(event: ViewEvent, b: ViewBlock) {
   const t = event.startTime ? formatClock(addMinutesToTime(event.startTime, b.start), { compact: true }) : `+${b.start}`;
   return (
     <span className="block text-[12px] leading-snug">
+      <ThemeDot themeId={b.themeId} categoryId={b.categoryId} />
       <span className="font-semibold text-slate-900">{t}</span> <span className="text-slate-800">{b.title || "Untitled"}</span>{" "}
       <span className="text-slate-500">({b.duration})</span>
       {b.allowOverlap ? <span className="text-slate-500"> · alongside</span> : null}
@@ -35,7 +37,9 @@ export function defaultBlockLine(event: ViewEvent, b: ViewBlock) {
  * Saber; columns = days — so one weapon's progression reads across the week.
  * Phones: one stacked card per day.
  */
-export function WeekView({ weekStart, today, events, phases, weapon, renderEventHeader, renderBlock, dayActions }: WeekViewProps) {
+export function WeekView({ weekStart, today, events, phases: allPhases, weapon, renderEventHeader, renderBlock, dayActions }: WeekViewProps) {
+  // Only breaks/closures are shown (legacy focus phases were replaced by curriculum themes).
+  const phases = allPhases.filter(isBreakPhase);
   const dates = weekDates(weekStart).filter((d, i) => i < 5 || events.some((e) => e.date === d));
   const lanes: Lane[] = ["shared", ...(weapon === "all" ? WEAPONS : [weapon])];
   const eventsOn = (date: string) => events.filter((e) => e.date === date);

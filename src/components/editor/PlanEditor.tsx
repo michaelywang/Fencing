@@ -13,8 +13,11 @@ import { api, ApiError } from "@/lib/api-client";
 import { Button, cx } from "@/components/ui";
 import { LaneTag } from "@/components/badges";
 import { useCoach, useToast } from "@/components/coach/CoachContext";
-import { CheckboxField, CommaField, LinesField, NumberField, SelectField, TextArea, TextField, TimeField } from "./fields";
+import { CheckboxField, NumberField, SelectField, TextArea, TextField, TimeField } from "./fields";
 import { DrillPicker } from "./DrillPicker";
+import { DrillEssentials, DrillMoreDetails, LinksEditor } from "./DrillEssentials";
+import { ThemeDot } from "@/components/curriculum/ThemeDot";
+import { doseLabel } from "@/lib/drillText";
 
 type Update = (fn: (d: EventDoc) => EventDoc) => void;
 
@@ -70,6 +73,9 @@ export function laneEnd(blocks: Block[], lane: Lane): number {
 
 export function PlanEditor({ doc, update, wide }: { doc: EventDoc; update: Update; wide?: boolean }) {
   const toast = useToast();
+  const { today } = useCoach();
+  /** Past (and today's) practices: record what actually happened. */
+  const logMode = doc.date <= today;
   const [openId, setOpenId] = useState<string | null>(null);
   const [picker, setPicker] = useState<{ mode: "add" } | { mode: "replace"; blockId: string } | null>(null);
   const timeline = useMemo(() => analyzePractice(doc.blocks, doc.targetMinutes), [doc.blocks, doc.targetMinutes]);
@@ -155,6 +161,8 @@ export function PlanEditor({ doc, update, wide }: { doc: EventDoc; update: Updat
 
       <TimingSummary doc={doc} timeline={timeline} issues={issues} />
 
+      {logMode && doc.blocks.length ? <LogBanner doc={doc} setBlocks={setBlocks} /> : null}
+
       <div className="flex flex-wrap gap-1.5">
         {LANES.map((lane) => (
           <Button key={lane} size="sm" onClick={() => addBlock(lane)} className={cx("border-l-4", LANE_CLASSES[lane].border)}>
@@ -205,6 +213,7 @@ export function PlanEditor({ doc, update, wide }: { doc: EventDoc; update: Updat
                       onDuplicate={() => duplicateBlock(b.id)}
                       onMove={(dir) => moveBlock(b.id, lane, dir)}
                       onReplace={() => setPicker({ mode: "replace", blockId: b.id })}
+                      logMode={logMode}
                     />
                   </li>
                 ))}
@@ -314,10 +323,12 @@ function BlockRow({
   onDuplicate,
   onMove,
   onReplace,
+  logMode,
 }: {
   doc: EventDoc;
   block: Block;
   lane: Lane;
+  logMode: boolean;
   first: boolean;
   last: boolean;
   flagged: boolean;
@@ -338,8 +349,10 @@ function BlockRow({
           <span className="block text-xs font-semibold text-slate-600">
             {t(b.start)}–{t(blockEnd(b))} · {b.duration} min · {BLOCK_CATEGORY_LABEL[b.category]}
           </span>
-          <span className="block text-sm font-semibold leading-snug text-slate-900">
+          <span className={cx("block text-sm font-semibold leading-snug text-slate-900", logMode && b.done === false && "text-slate-500 line-through")}>
+            <ThemeDot themeId={b.themeId} categoryId={b.categoryId} />
             {b.title || <span className="italic text-slate-400">Untitled — tap to edit</span>}
+            {doseLabel(b) ? <span className="ml-1.5 rounded bg-slate-800 px-1 py-px align-middle text-[10px] font-bold text-white">{doseLabel(b)}</span> : null}
           </span>
           <span className="flex flex-wrap gap-1">
             {flagged ? <span className="rounded bg-amber-100 px-1 text-[11px] font-semibold text-amber-900">⚠ Overlap</span> : null}
@@ -350,7 +363,8 @@ function BlockRow({
             {b.privateNotes ? <span className="text-[11px] text-slate-600">🔒 note</span> : null}
           </span>
         </button>
-        <div className="flex shrink-0 flex-wrap justify-end gap-0.5">
+ <div className="flex shrink-0 flex-wrap justify-end gap-0.5">
+          {logMode ? <QuickLog value={b.done} onChange={(done) => onPatch({ done })} /> : null}
           <IconBtn label="Move earlier" onClick={() => onMove(-1)} disabled={first || b.allowOverlap}>
             ↑
           </IconBtn>
@@ -362,7 +376,7 @@ function BlockRow({
           </IconBtn>
         </div>
       </div>
-      {open ? <BlockForm doc={doc} block={b} onPatch={onPatch} onRemove={onRemove} onDuplicate={onDuplicate} onReplace={onReplace} /> : null}
+      {open ? <BlockForm doc={doc} block={b} onPatch={onPatch} onRemove={onRemove} onDuplicate={onDuplicate} onReplace={onReplace} logMode={logMode} /> : null}
     </div>
   );
 }
@@ -389,6 +403,7 @@ function BlockForm({
   onRemove,
   onDuplicate,
   onReplace,
+  logMode,
 }: {
   doc: EventDoc;
   block: Block;
@@ -396,6 +411,7 @@ function BlockForm({
   onRemove: () => void;
   onDuplicate: () => void;
   onReplace: () => void;
+  logMode: boolean;
 }) {
   const { coachNames } = useCoach();
   const toast = useToast();
@@ -448,15 +464,15 @@ function BlockForm({
         ))}
       </datalist>
       <div className="grid gap-2 sm:grid-cols-[1fr_10rem]">
-        <TextField label="Title" value={b.title} onChange={(v) => onPatch({ title: v })} placeholder="e.g. Parry 4 – riposte" />
-        <SelectField label="Category" value={b.category} onChange={(v) => onPatch({ category: v })} options={BLOCK_CATEGORIES.map((c) => ({ value: c, label: BLOCK_CATEGORY_LABEL[c] }))} />
+        <TextField label="Drill" value={b.title} onChange={(v) => onPatch({ title: v })} placeholder="e.g. Feint 4 – disengage – finish 3" />
+        <SelectField label="Block type" value={b.category} onChange={(v) => onPatch({ category: v })} options={BLOCK_CATEGORIES.map((c) => ({ value: c, label: BLOCK_CATEGORY_LABEL[c] }))} />
       </div>
       <fieldset className="rounded-md border border-slate-200 px-2 py-1.5">
         <legend className="px-1 text-xs font-semibold text-slate-700">Who</legend>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <label className="flex items-center gap-1.5">
             <input type="radio" name={`scope-${b.id}`} checked={b.scope === "shared"} onChange={() => setLane({ scope: "shared", weapons: [] })} />
-            Shared (everyone together)
+            Everyone together
           </label>
           <label className="flex items-center gap-1.5">
             <input type="radio" name={`scope-${b.id}`} checked={b.scope === "weapon"} onChange={() => setLane({ scope: "weapon", weapons: b.weapons.length ? b.weapons : ["foil"] })} />
@@ -482,7 +498,7 @@ function BlockForm({
           <NumberField label="Starts at minute" value={b.start} min={0} max={1440} onChange={(v) => onPatch({ start: v ?? 0 })} />
         )}
         <NumberField label="Minutes" value={b.duration} min={1} max={600} onChange={(v) => onPatch({ duration: Math.max(1, v ?? 1) })} />
-        <TextField label="Coach" value={b.coach} onChange={(v) => onPatch({ coach: v })} list={listId} />
+        <TextField label="Led by" value={b.coach} onChange={(v) => onPatch({ coach: v })} list={listId} />
         <TextField label="Strip / station" value={b.station} onChange={(v) => onPatch({ station: v })} />
       </div>
       <CheckboxField
@@ -491,38 +507,11 @@ function BlockForm({
         checked={b.allowOverlap}
         onChange={(v) => onPatch({ allowOverlap: v })}
       />
-      <TextArea label="Objective" rows={2} value={b.objective} onChange={(v) => onPatch({ objective: v })} />
-      <LinesField label="Key coaching cues" value={b.cues} onChange={(v) => onPatch({ cues: v })} hint="(one per line — shown as quick chips)" rows={2} />
-      <details className="rounded-md border border-slate-200 bg-white px-2 py-1" open={Boolean(b.steps.length || b.setup)}>
-        <summary className="py-1 text-sm font-semibold text-gl-blue">Instructions: setup, steps, partners, success</summary>
-        <div className="space-y-2 pb-2 pt-1">
-          <TextArea label="Setup" rows={2} value={b.setup} onChange={(v) => onPatch({ setup: v })} />
-          <CommaField label="Equipment" value={b.equipment} onChange={(v) => onPatch({ equipment: v })} />
-          <LinesField label="Steps" value={b.steps} onChange={(v) => onPatch({ steps: v })} rows={4} />
-          <div className="grid gap-2 sm:grid-cols-2">
-            <TextArea label="Partner roles" rows={2} value={b.partnerRoles} onChange={(v) => onPatch({ partnerRoles: v })} />
-            <TextArea label="Rotation" rows={2} value={b.rotation} onChange={(v) => onPatch({ rotation: v })} />
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <TextField label="Sets" value={b.sets} onChange={(v) => onPatch({ sets: v })} />
-            <TextField label="Reps" value={b.reps} onChange={(v) => onPatch({ reps: v })} />
-            <TextField label="Work" value={b.work} onChange={(v) => onPatch({ work: v })} placeholder="45 s" />
-            <TextField label="Rest" value={b.rest} onChange={(v) => onPatch({ rest: v })} placeholder="15 s" />
-          </div>
-          <TextArea label="Success criteria" rows={2} value={b.successCriteria} onChange={(v) => onPatch({ successCriteria: v })} />
-        </div>
-      </details>
-      <details className="rounded-md border border-slate-200 bg-white px-2 py-1" open={Object.values(b.variations).some(Boolean)}>
-        <summary className="py-1 text-sm font-semibold text-gl-blue">Variations (beginner / experienced / easier / harder)</summary>
-        <div className="grid gap-2 pb-2 pt-1 sm:grid-cols-2">
-          {(["beginner", "experienced", "easier", "harder"] as const).map((k) => (
-            <TextArea key={k} label={k[0].toUpperCase() + k.slice(1)} rows={2} value={b.variations[k]} onChange={(v) => onPatch({ variations: { ...b.variations, [k]: v } })} />
-          ))}
-        </div>
-      </details>
-      <LinksEditor links={b.links} onChange={(links) => onPatch({ links })} />
-      <TextArea label="Notes for fencers" hint="(public)" rows={2} value={b.notes} onChange={(v) => onPatch({ notes: v })} />
+      <DrillEssentials value={b} onChange={onPatch} lanes={b.scope === "shared" ? "shared" : b.weapons} title={b.title} category={b.category} />
+      <TextArea label="Note for fencers" hint="(public)" rows={2} value={b.notes} onChange={(v) => onPatch({ notes: v })} />
       <TextArea label="Private coach note" priv rows={2} value={b.privateNotes} onChange={(v) => onPatch({ privateNotes: v })} placeholder="Never shown on the public calendar." />
+      {logMode ? <DoneToggle value={b.done} onChange={(done) => onPatch({ done })} /> : null}
+      <DrillMoreDetails value={b} onChange={onPatch} />
 
       <div className="rounded-md bg-slate-100 px-2 py-2 text-xs text-slate-700">
         {b.source ? (
@@ -564,24 +553,54 @@ function BlockForm({
   );
 }
 
-export function LinksEditor({ links, onChange }: { links: Array<{ label: string; url: string }>; onChange: (v: Array<{ label: string; url: string }>) => void }) {
+/** Done / skipped / not recorded — what actually happened at a past practice (coach-only). */
+function DoneToggle({ value, onChange }: { value: boolean | null; onChange: (v: boolean | null) => void }) {
+  const opts: Array<{ v: boolean | null; label: string; on: string }> = [
+    { v: true, label: "✓ Done", on: "bg-emerald-700 text-white border-emerald-700" },
+    { v: false, label: "✕ Skipped", on: "bg-slate-700 text-white border-slate-700" },
+    { v: null, label: "Not recorded", on: "bg-white text-slate-900 border-slate-500" },
+  ];
   return (
-    <fieldset className="rounded-md border border-slate-200 px-2 py-1.5">
-      <legend className="px-1 text-xs font-semibold text-slate-700">Video / reference links (YouTube or websites)</legend>
-      <div className="space-y-1.5">
-        {links.map((l, i) => (
-          <div key={i} className="flex flex-wrap gap-1.5">
-            <input aria-label="Link label" className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm" placeholder="Label" value={l.label} onChange={(e) => onChange(links.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
-            <input aria-label="Link URL" className="min-w-0 flex-[2] rounded-md border border-slate-300 px-2 py-1 text-sm" placeholder="https://…" inputMode="url" value={l.url} onChange={(e) => onChange(links.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} />
-            <Button size="sm" variant="ghost" aria-label="Remove link" onClick={() => onChange(links.filter((_, j) => j !== i))}>
-              ✕
-            </Button>
-          </div>
-        ))}
-        <Button size="sm" variant="ghost" className="text-gl-blue" onClick={() => onChange([...links, { label: "", url: "" }])}>
-          + Add link
-        </Button>
-      </div>
-    </fieldset>
+    <div role="group" aria-label="What happened" className="flex flex-wrap items-center gap-1.5 rounded-md bg-emerald-50 px-2 py-1.5">
+      <span className="mr-1 text-xs font-semibold text-slate-700">What happened:</span>
+      {opts.map((o) => (
+        <button key={String(o.v)} type="button" aria-pressed={value === o.v} onClick={() => onChange(o.v)} className={cx("touch-target h-7 rounded-md border px-2 text-xs font-semibold", value === o.v ? o.on : "border-slate-300 bg-white text-slate-600")}>
+          {o.label}
+        </button>
+      ))}
+      <span className="text-[11px] text-slate-500">Skipped drills don&apos;t count toward theme progress. Never shown to students.</span>
+    </div>
   );
 }
+
+function QuickLog({ value, onChange }: { value: boolean | null; onChange: (v: boolean | null) => void }) {
+  return (
+    <span className="mr-1 flex gap-0.5" role="group" aria-label="Log this drill">
+      <button type="button" aria-pressed={value === true} title="Done" aria-label="Mark done" onClick={() => onChange(value === true ? null : true)} className={cx("touch-target flex h-8 w-8 items-center justify-center rounded border text-sm font-bold", value === true ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-200 bg-white text-emerald-800 hover:bg-emerald-50")}>
+        ✓
+      </button>
+      <button type="button" aria-pressed={value === false} title="Skipped" aria-label="Mark skipped" onClick={() => onChange(value === false ? null : false)} className={cx("touch-target flex h-8 w-8 items-center justify-center rounded border text-sm font-bold", value === false ? "border-slate-700 bg-slate-700 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>
+        ✕
+      </button>
+    </span>
+  );
+}
+
+/** Past practice: quick way to record what actually happened. */
+function LogBanner({ doc, setBlocks }: { doc: EventDoc; setBlocks: (fn: (blocks: Block[]) => Block[]) => void }) {
+  const done = doc.blocks.filter((b) => b.done === true).length;
+  const skipped = doc.blocks.filter((b) => b.done === false).length;
+  const open = doc.blocks.length - done - skipped;
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2" data-testid="log-banner">
+      <p className="mr-auto text-sm text-slate-800">
+        <strong>Log what happened.</strong> Tap ✓ or ✕ on each drill ({done} done · {skipped} skipped · {open} not recorded). Unrecorded past drills count as done. Add any drill you ran instead with the + buttons, and write a debrief under <em>Completed notes</em>.
+      </p>
+      <Button size="sm" onClick={() => setBlocks((bs) => bs.map((b) => (b.done === null ? { ...b, done: true } : b)))} disabled={open === 0}>
+        Mark the rest done
+      </Button>
+    </div>
+  );
+}
+
+export { LinksEditor };

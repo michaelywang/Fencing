@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { PublicMonth } from "@/components/public/PublicMonth";
+import { ThemeTally } from "@/components/curriculum/ThemeTally";
+import { getCurriculum } from "@/server/services/curriculum";
+import { computeTallies } from "@/lib/curriculum";
 import { WeaponPreferencePicker } from "@/components/plan/WeaponFilter";
 import { buttonClass } from "@/components/ui";
 import { getPhasesInRange, getPublicEvents, getPublicMeta, publicSnapshot } from "@/server/services/public";
@@ -24,6 +27,8 @@ export default async function PublicMonthPage({ searchParams }: { searchParams: 
   });
   const today = todayInTimeZone(meta.timezone);
   const weapon = parseWeaponFilter((await cookies()).get(WEAPON_PREF_COOKIE)?.value);
+  const key = monthKey(year, month);
+  const tallies = computeTallies(events.filter((e) => e.date.startsWith(key)), await getCurriculum(), today);
   const prev = addMonths(year, month, -1);
   const next = addMonths(year, month, 1);
 
@@ -45,6 +50,7 @@ export default async function PublicMonthPage({ searchParams }: { searchParams: 
       </div>
       <WeaponPreferencePicker initial={weapon} />
       <PublicMonth year={year} month={month} today={today} events={events} phases={phases} weapon={weapon} />
+      {tallies.all.practices > 0 ? <ThemeTally tallies={tallies} title={`${formatMonthYear(year, month)} by theme`} initialWeapon={weapon} /> : null}
     </div>
   );
 }

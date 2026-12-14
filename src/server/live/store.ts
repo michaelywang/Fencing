@@ -5,6 +5,7 @@ import { eventPublications, logicalEvents, publicEvents, publicPhases, publishLo
 import type { PublicEvent } from "@/lib/projection";
 import type { EventDoc } from "@/lib/schemas";
 import { phaseOverlapsScope, scopeIncludes, type BackupPhase, type LiveScope } from "@/lib/liveTypes";
+import { inferPhaseKind } from "@/lib/phases";
 import { notFound } from "@/server/errors";
 import type { SessionUser } from "@/server/auth/sessions";
 
@@ -148,7 +149,7 @@ export async function replacePublicPhases(tx: Tx, scope: LiveScope, next: Backup
   if (current.length) await tx.delete(publicPhases).where(and(eq(publicPhases.seasonId, scope.seasonId), inArray(publicPhases.id, current.map((p) => p.id))));
   if (next.length) {
     await tx.insert(publicPhases).values(
-      next.map((p) => ({ seasonId: scope.seasonId, name: p.name, startDate: p.startDate, endDate: p.endDate, focus: p.focus, color: p.color })),
+      next.map((p) => ({ seasonId: scope.seasonId, name: p.name, startDate: p.startDate, endDate: p.endDate, focus: p.focus, color: p.color, kind: p.kind === "break" || p.kind === "focus" ? p.kind : inferPhaseKind(p.name) })),
     );
   }
 }

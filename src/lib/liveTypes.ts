@@ -32,6 +32,8 @@ export interface BackupPhase {
   endDate: string;
   focus: string;
   color: string;
+  /** "break" (shown) or "focus" (legacy, hidden). Absent in older snapshots: inferred from the name. */
+  kind?: string;
 }
 
 export interface BackupSeasonDisplay {

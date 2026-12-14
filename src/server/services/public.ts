@@ -39,6 +39,7 @@ export interface PublicPhase {
   endDate: string;
   focus: string;
   color: string;
+  kind: string;
 }
 
 export interface PublicSeason {
@@ -121,7 +122,7 @@ export async function getPublicSeasons(db: DbOrTx = getDb()): Promise<PublicSeas
     endDate: season.endDate,
     phases: p
       .filter((ph) => ph.seasonId === season.id)
-      .map((ph) => ({ id: ph.id, seasonId: ph.seasonId, name: ph.name, startDate: ph.startDate, endDate: ph.endDate, focus: ph.focus, color: ph.color })),
+      .map((ph) => ({ id: ph.id, seasonId: ph.seasonId, name: ph.name, startDate: ph.startDate, endDate: ph.endDate, focus: ph.focus, color: ph.color, kind: ph.kind })),
   }));
 }
 
@@ -132,7 +133,7 @@ export async function getPhasesInRange(from: string, to: string, db: DbOrTx = ge
     .from(publicPhases)
     .where(and(lte(publicPhases.startDate, to), gte(publicPhases.endDate, from)))
     .orderBy(asc(publicPhases.startDate));
-  return rows.map((ph) => ({ id: ph.id, seasonId: ph.seasonId, name: ph.name, startDate: ph.startDate, endDate: ph.endDate, focus: ph.focus, color: ph.color }));
+  return rows.map((ph) => ({ id: ph.id, seasonId: ph.seasonId, name: ph.name, startDate: ph.startDate, endDate: ph.endDate, focus: ph.focus, color: ph.color, kind: ph.kind }));
 }
 
 export function phaseForDate(list: readonly PublicPhase[], date: string): PublicPhase | null {

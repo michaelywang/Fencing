@@ -6,7 +6,7 @@ import { addDays, diffDays, formatDateMedium, formatMonthDay, startOfWeek } from
 import { displayTitle } from "@/lib/practice";
 import { COMPETITION_KINDS, PLAN_KINDS } from "@/lib/constants";
 import type { ViewEvent } from "@/lib/view";
-import { phaseClass, type PhaseLite } from "./phases";
+import { isBreakPhase, phaseClass, type PhaseLite } from "./phases";
 
 interface SeasonLike {
   id: string;
@@ -37,6 +37,8 @@ export function SeasonOverview({
   const weeks: string[] = [];
   for (let d = first; d <= season.endDate; d = addDays(d, 7)) weeks.push(d);
   const competitions = events.filter((e) => COMPETITION_KINDS.includes(e.kind));
+  // Only breaks/closures are shown; curriculum themes replaced the old focus phases.
+  const breaks = season.phases.filter(isBreakPhase);
   const totalDays = Math.max(1, diffDays(season.startDate, season.endDate) + 1);
 
   return (
@@ -50,11 +52,11 @@ export function SeasonOverview({
         </p>
       </div>
 
-      {/* Phase band */}
-      {season.phases.length ? (
+      {/* Breaks band */}
+      {breaks.length ? (
         <div>
           <div className="relative flex h-8 overflow-hidden rounded-md bg-slate-100" aria-hidden>
-            {season.phases.map((p) => {
+            {breaks.map((p) => {
               const left = (Math.max(0, diffDays(season.startDate, p.startDate)) / totalDays) * 100;
               const width = ((diffDays(p.startDate, p.endDate) + 1) / totalDays) * 100;
               return (
@@ -71,8 +73,8 @@ export function SeasonOverview({
               <div className="absolute inset-y-0 w-0.5 bg-gl-red" style={{ left: `${(diffDays(season.startDate, today) / totalDays) * 100}%` }} title="Today" />
             ) : null}
           </div>
-          <ol className="mt-3 grid gap-2 sm:grid-cols-2">
-            {season.phases.map((p) => (
+          <ol className="mt-3 grid gap-2 sm:grid-cols-2" aria-label="Breaks and closures">
+            {breaks.map((p) => (
               <li key={p.id} className={cx("rounded-md border-l-4 px-3 py-2", phaseClass(p.color).soft)} style={{ borderLeftColor: "currentColor" }}>
                 <p className={cx("text-sm font-bold", phaseClass(p.color).text)}>
                   {p.name}
@@ -87,7 +89,7 @@ export function SeasonOverview({
           </ol>
         </div>
       ) : (
-        <p className="text-sm text-slate-600">No training phases have been added yet.</p>
+        <p className="text-sm text-slate-600">No breaks or closures have been added.</p>
       )}
 
       {/* Week strip */}
@@ -99,7 +101,7 @@ export function SeasonOverview({
             const practices = inWeek.filter((e) => PLAN_KINDS.includes(e.kind));
             const comps = inWeek.filter((e) => COMPETITION_KINDS.includes(e.kind));
             const avg = practices.filter((e) => e.intensity).reduce((s, e, _, arr) => s + (e.intensity ?? 0) / arr.length, 0);
-            const phase = season.phases.find((p) => p.startDate <= addDays(w, 3) && p.endDate >= addDays(w, 3));
+            const phase = breaks.find((p) => p.startDate <= addDays(w, 3) && p.endDate >= addDays(w, 3));
             const current = today >= w && today <= addDays(w, 6);
             return (
               <Link

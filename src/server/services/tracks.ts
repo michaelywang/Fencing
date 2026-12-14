@@ -1,4 +1,5 @@
 import "server-only";
+import { inferPhaseKind } from "@/lib/phases";
 import { and, asc, eq, isNull, max, sql } from "drizzle-orm";
 import { getDb, type Tx } from "@/server/db";
 import { backupSlots, backupSnapshots, drills, eventRevisions, events, logicalEvents, phases, publicPhases, templates, trackBaselines, tracks } from "@/server/db/schema";
@@ -172,7 +173,7 @@ export async function createTrack(actor: SessionUser, input: CreateTrackInput) {
         SELECT ${track.id}, logical_id, seen_generation FROM track_baselines WHERE track_id = ${source.id}`);
       const srcPhases = await tx.select().from(phases).where(and(eq(phases.trackId, source.id), isNull(phases.deletedAt)));
       if (srcPhases.length) {
-        await tx.insert(phases).values(srcPhases.map((p) => ({ seasonId: p.seasonId, trackId: track.id, name: p.name, startDate: p.startDate, endDate: p.endDate, focus: p.focus, color: p.color, isDemo: p.isDemo })));
+        await tx.insert(phases).values(srcPhases.map((p) => ({ seasonId: p.seasonId, trackId: track.id, name: p.name, startDate: p.startDate, endDate: p.endDate, focus: p.focus, color: p.color, kind: p.kind, isDemo: p.isDemo })));
       }
     } else if (input.mode === "published") {
       // ---- only what is actually live: no private notes, nothing invented
@@ -189,7 +190,7 @@ export async function createTrack(actor: SessionUser, input: CreateTrackInput) {
         INSERT INTO track_baselines (track_id, logical_id, seen_generation)
         SELECT ${track.id}, id, live_generation FROM logical_events WHERE season_id = ${season.id} AND live_generation > 0`);
       const pp = await tx.select().from(publicPhases).where(eq(publicPhases.seasonId, season.id));
-      if (pp.length) await tx.insert(phases).values(pp.map((p) => ({ seasonId: season.id, trackId: track.id, name: p.name, startDate: p.startDate, endDate: p.endDate, focus: p.focus, color: p.color })));
+      if (pp.length) await tx.insert(phases).values(pp.map((p) => ({ seasonId: season.id, trackId: track.id, name: p.name, startDate: p.startDate, endDate: p.endDate, focus: p.focus, color: p.color, kind: p.kind })));
     } else if (snapshot) {
       // ---- a saved public backup becomes an editable draft track (public content only)
       const locIds = new Set((await tx.execute<{ id: string }>(sql`SELECT id FROM locations`)).rows.map((r) => r.id));
@@ -206,7 +207,7 @@ export async function createTrack(actor: SessionUser, input: CreateTrackInput) {
       await insertRows(tx, actor, track.id, rows, "from-backup", "Loaded from a saved public backup");
       count = rows.length;
       if (snapshot.phases?.length) {
-        await tx.insert(phases).values(snapshot.phases.map((p) => ({ seasonId: season.id, trackId: track.id, name: p.name, startDate: p.startDate, endDate: p.endDate, focus: p.focus, color: p.color })));
+        await tx.insert(phases).values(snapshot.phases.map((p) => ({ seasonId: season.id, trackId: track.id, name: p.name, startDate: p.startDate, endDate: p.endDate, focus: p.focus, color: p.color, kind: p.kind === "break" || p.kind === "focus" ? p.kind : inferPhaseKind(p.name) })));
       }
     }
     await audit(tx, actor.id, "track.created", { trackId: track.id, seasonId: season.id, mode: input.mode, events: count });

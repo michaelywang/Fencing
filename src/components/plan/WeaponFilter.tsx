@@ -8,11 +8,12 @@ import { WEAPONS, WEAPON_LABEL, WEAPON_PREF_COOKIE, type WeaponFilter } from "@/
 
 const OPTIONS: Array<{ value: WeaponFilter; label: string }> = [{ value: "all", label: "All" }, ...WEAPONS.map((w) => ({ value: w, label: WEAPON_LABEL[w] }))];
 
-const ACTIVE: Record<WeaponFilter, string> = {
-  all: "bg-gl-blue text-white border-gl-blue",
-  foil: "bg-foil text-white border-foil",
-  epee: "bg-epee text-white border-epee",
-  saber: "bg-saber text-white border-saber",
+/** Selected look comes from globals.css (.weapon-chip) so it follows Admin → Appearance (solid or soft). */
+const CHIP: Record<WeaponFilter, string> = {
+  all: "weapon-chip-all",
+  foil: "weapon-chip-foil",
+  epee: "weapon-chip-epee",
+  saber: "weapon-chip-saber",
 };
 
 /** Segmented control; never relies on color alone (labels + aria-pressed). */
@@ -36,11 +37,7 @@ export function WeaponFilterControl({
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={cx(
-            "touch-target rounded-md border font-semibold transition-colors",
-            size === "sm" ? "h-7 px-2 text-xs" : "h-9 px-3 text-sm",
-            value === o.value ? ACTIVE[o.value] : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
-          )}
+          className={cx("weapon-chip touch-target", size === "sm" ? "h-7 px-2 text-xs" : "h-9 px-3 text-sm", CHIP[o.value])}
         >
           {o.label}
         </button>

@@ -3,6 +3,10 @@ import { CoachNav } from "@/components/coach/CoachNav";
 import { TrackBar } from "@/components/coach/TrackBar";
 import { listWorkspaces } from "@/server/services/scope";
 import { after } from "next/server";
+import { getCurriculum } from "@/server/services/curriculum";
+import { AppearanceStyle } from "@/components/AppearanceStyle";
+import { CurriculumProvider } from "@/components/CurriculumContext";
+import { resolvePalette } from "@/lib/appearance";
 import { maybeAutoSync } from "@/server/services/competitions";
 import { requireCoachPage } from "@/server/http";
 import { getSettings, listLocations } from "@/server/services/settings";
@@ -17,7 +21,7 @@ export default async function CoachLayout({ children }: { children: React.ReactN
   const session = await requireCoachPage();
   // Daily check of the official competition schedule (in the background, after the page is sent).
   after(() => maybeAutoSync());
-  const [settings, locations, users, workspaces] = await Promise.all([getSettings(), listLocations({ includeArchived: true }), listUsers(), listWorkspaces()]);
+  const [settings, locations, users, workspaces, curriculum] = await Promise.all([getSettings(), listLocations({ includeArchived: true }), listUsers(), listWorkspaces(), getCurriculum()]);
   return (
     <CoachProvider
       value={{
@@ -36,13 +40,16 @@ export default async function CoachLayout({ children }: { children: React.ReactN
         workspaces,
       }}
     >
-      <div className="min-h-dvh">
-        <CoachNav />
-        <TrackBar />
-        <main id="main" className="mx-auto w-full max-w-[1600px] px-3 py-3 sm:px-4">
-          {children}
-        </main>
-      </div>
+      <CurriculumProvider value={curriculum}>
+        <div className="min-h-dvh" data-selection={resolvePalette(settings.appearance).selection}>
+          <AppearanceStyle appearance={settings.appearance} />
+          <CoachNav />
+          <TrackBar />
+          <main id="main" className="mx-auto w-full max-w-[1600px] px-3 py-3 sm:px-4">
+            {children}
+          </main>
+        </div>
+      </CurriculumProvider>
     </CoachProvider>
   );
 }

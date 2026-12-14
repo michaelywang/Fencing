@@ -7,7 +7,7 @@ import type { ViewEvent } from "@/lib/view";
 import { WEAPON_LABEL, type WeaponFilter } from "@/lib/weapons";
 import { displayTitle } from "@/lib/practice";
 import { EventCardBody } from "./EventCard";
-import { phaseClass, phaseOn, type PhaseLite } from "./phases";
+import { isBreakPhase, phaseClass, phaseOn, type PhaseLite } from "./phases";
 
 export interface MonthViewProps {
   year: number;
@@ -48,14 +48,15 @@ export function MonthView({ year, month, today, events, phases, weapon, renderCa
     monthDays.find((d) => byDate.has(d)) ??
     (isSameMonth(today, year, month) ? today : monthDays[0]);
   const [selected, setSelected] = useState(initial);
-  const visiblePhases = phases.filter((p) => p.startDate <= weeks[weeks.length - 1][6] && p.endDate >= weeks[0][0]);
+  // Only breaks/closures are shown (legacy focus phases were replaced by curriculum themes).
+  const visiblePhases = phases.filter((p) => isBreakPhase(p) && p.startDate <= weeks[weeks.length - 1][6] && p.endDate >= weeks[0][0]);
 
   const Cell = DayCell ?? PlainDay;
 
   return (
     <div>
       {visiblePhases.length ? (
-        <ul className="mb-2 flex flex-wrap gap-2 text-xs" aria-label="Training phases this month">
+        <ul className="mb-2 flex flex-wrap gap-2 text-xs" aria-label="Breaks this month">
           {visiblePhases.map((p) => (
             <li key={p.id} className={cx("flex items-center gap-1.5 rounded-full px-2 py-0.5 font-semibold", phaseClass(p.color).soft, phaseClass(p.color).text)} title={p.focus}>
               <span className={cx("h-2 w-2 rounded-full", phaseClass(p.color).bar)} aria-hidden />
@@ -79,7 +80,7 @@ export function MonthView({ year, month, today, events, phases, weapon, renderCa
             <div role="row" key={week[0]} className="grid grid-cols-7 gap-px">
               {week.map((date) => {
                 const inMonth = isSameMonth(date, year, month);
-                const phase = phaseOn(phases, date);
+                const phase = phaseOn(visiblePhases, date);
                 const dayEvents = byDate.get(date) ?? [];
                 const isToday = date === today;
                 return (
@@ -126,7 +127,7 @@ export function MonthView({ year, month, today, events, phases, weapon, renderCa
           {weeks.flat().map((date) => {
             const inMonth = isSameMonth(date, year, month);
             const dayEvents = byDate.get(date) ?? [];
-            const phase = phaseOn(phases, date);
+            const phase = phaseOn(visiblePhases, date);
             return (
               <button
                 key={date}

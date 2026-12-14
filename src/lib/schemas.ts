@@ -313,6 +313,8 @@ export const phaseInputSchema = z
     endDate: isoDate,
     focus: rich(4000).default(""),
     color: z.enum(PHASE_COLORS).default("sky"),
+    /** Breaks/closures are shown on calendars; "focus" phases are legacy and hidden. */
+    kind: z.enum(["break", "focus"]).default("break"),
   })
   .refine((s) => s.endDate >= s.startDate, { message: "End date must be on or after the start date", path: ["endDate"] });
 

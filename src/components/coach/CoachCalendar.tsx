@@ -20,6 +20,8 @@ import { useCoach, useToast } from "./CoachContext";
 import { EventPanel } from "./EventPanel";
 import { NewEventButton } from "./NewEventButton";
 import { ClearDialog } from "./ClearDialog";
+import { ThemeTally } from "@/components/curriculum/ThemeTally";
+import type { Tallies } from "@/lib/curriculum";
 import { useTrack } from "./TrackBar";
 
 function DroppableDay({ date, children, className }: DayCellProps) {
@@ -52,11 +54,14 @@ export function CoachCalendar({
   month,
   initialEvents,
   phases,
+  tallies,
 }: {
   year: number;
   month: number;
   initialEvents: ViewEvent[];
   phases: PhaseLite[];
+  /** Theme roll-up for this month (computed on the server from the full plans). */
+  tallies?: Tallies;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -211,6 +216,16 @@ export function CoachCalendar({
           />
           <DragOverlay>{dragging ? <div className={cx(cardFrameClass(dragging), "w-48 rotate-1 shadow-xl")}><EventCardBody event={dragging} weapon={weapon} showStatus dense /></div> : null}</DragOverlay>
         </DndContext>
+        {tallies ? (
+          <ThemeTally
+            key={weapon}
+            tallies={tallies}
+            title={`${formatMonthYear(year, month)} by theme`}
+            initialWeapon={weapon}
+            showUnmapped
+            emptyHint="No drills this month are mapped to curriculum themes yet. Pick a theme on each drill, or use Curriculum → Suggest themes."
+          />
+        ) : null}
       </div>
       {selectedId ? (
         <EventPanel

@@ -17,6 +17,10 @@ import { WeekView } from "@/components/calendar/WeekView";
 import type { PhaseLite } from "@/components/calendar/phases";
 import { CanceledBadge, EventTypeBadge, PublicationBadge, TentativeBadge } from "@/components/badges";
 import { WeaponFilterControl } from "@/components/plan/WeaponFilter";
+import { ThemeDot } from "@/components/curriculum/ThemeDot";
+import { ThemeTally } from "@/components/curriculum/ThemeTally";
+import { useCurriculum } from "@/components/CurriculumContext";
+import { computeTallies } from "@/lib/curriculum";
 import { CheckboxField } from "@/components/editor/fields";
 import { docFromRecord } from "@/components/editor/useEventEditor";
 import { Button, buttonClass, cx, inputClass } from "@/components/ui";
@@ -70,6 +74,8 @@ export function CoachWeek({ weekStart, initialRecords, phases }: { weekStart: st
   }
 
   const unpublished = records.filter((r) => r.publication !== "published");
+  const { curriculum } = useCurriculum();
+  const tallies = useMemo(() => computeTallies(views, curriculum, today), [views, curriculum, today]);
 
   return (
     <div className={cx("grid items-start gap-3", selectedId && "lg:grid-cols-[minmax(0,1fr)_minmax(440px,40%)]")}>
@@ -122,6 +128,7 @@ export function CoachWeek({ weekStart, initialRecords, phases }: { weekStart: st
             </div>
           )}
         />
+        <ThemeTally key={weapon} tallies={tallies} title="This week by theme" initialWeapon={weapon} showUnmapped emptyHint="No drills in this week are mapped to curriculum themes yet. Pick a theme on each drill, or use Curriculum → Suggest themes." />
       </div>
       {selectedId ? (
         <EventPanel
@@ -146,6 +153,7 @@ function BlockButton({ event, block: b, onOpen }: { event: ViewEvent; block: Vie
   const t = event.startTime ? formatClock(addMinutesToTime(event.startTime, b.start), { compact: true }) : `+${b.start}`;
   return (
     <button type="button" onClick={onOpen} className="block w-full rounded px-0.5 text-left text-[12px] leading-snug hover:bg-white/70">
+      <ThemeDot themeId={b.themeId} categoryId={b.categoryId} />
       <span className="font-semibold text-slate-900">{t}</span> <span className="text-slate-800">{b.title || "Untitled"}</span> <span className="text-slate-500">({b.duration})</span>
       {b.allowOverlap ? <span className="text-slate-500"> · alongside</span> : null}
     </button>

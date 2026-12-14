@@ -324,7 +324,7 @@ async function computeReview(db: DbOrTx, season: SeasonRow, track: TrackRow, req
       .orderBy(asc(phases.startDate));
     trackPhases = tp
       .filter((p) => phaseOverlapsScope(scope!, p))
-      .map((p) => ({ name: p.name, startDate: p.startDate, endDate: p.endDate, focus: p.focus, color: p.color }));
+      .map((p) => ({ name: p.name, startDate: p.startDate, endDate: p.endDate, focus: p.focus, color: p.color, kind: p.kind }));
     const pub = (await publicPhasesInScope(db, scope!)).map((p) => ({ name: p.name, startDate: p.startDate, endDate: p.endDate, focus: p.focus, color: p.color }));
     const pubKeys = new Set(pub.map(phaseKey));
     const trackKeys = new Set(trackPhases.map(phaseKey));

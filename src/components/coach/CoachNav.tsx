@@ -12,7 +12,9 @@ import { useTrackHref } from "./TrackBar";
 const LINKS = [
   { href: "/coach/calendar", label: "Month" },
   { href: "/coach/week", label: "Week" },
-  { href: "/coach/drills", label: "Drill library" },
+  { href: "/coach/drills", label: "Drills" },
+  { href: "/coach/curriculum", label: "Themes" },
+  { href: "/coach/competitions", label: "Meets" },
   { href: "/coach/templates", label: "Templates" },
   { href: "/coach/season", label: "Season" },
   { href: "/coach/tracks", label: "Tracks" },

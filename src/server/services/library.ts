@@ -445,7 +445,7 @@ export async function updatePhase(actor: SessionUser, id: string, input: unknown
   await requireActiveTrack(cur.trackId);
   const [row] = await getDb()
     .update(phases)
-    .set({ name: data.name, startDate: data.startDate, endDate: data.endDate, focus: data.focus, color: data.color, updatedAt: sql`now()` })
+    .set({ name: data.name, startDate: data.startDate, endDate: data.endDate, focus: data.focus, color: data.color, kind: data.kind, updatedAt: sql`now()` })
     .where(eq(phases.id, id))
     .returning();
   return row;
@@ -466,5 +466,5 @@ export async function listTrackPhasesInRange(trackId: string, from: string, to: 
     .from(phases)
     .where(and(eq(phases.trackId, trackId), isNull(phases.deletedAt), sql`${phases.startDate} <= ${to}`, sql`${phases.endDate} >= ${from}`))
     .orderBy(asc(phases.startDate));
-  return rows.map((ph) => ({ id: ph.id, seasonId: ph.seasonId, name: ph.name, startDate: ph.startDate, endDate: ph.endDate, focus: ph.focus, color: ph.color }));
+  return rows.map((ph) => ({ id: ph.id, seasonId: ph.seasonId, name: ph.name, startDate: ph.startDate, endDate: ph.endDate, focus: ph.focus, color: ph.color, kind: ph.kind }));
 }

@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { WeekView } from "@/components/calendar/WeekView";
+import { ThemeTally } from "@/components/curriculum/ThemeTally";
+import { getCurriculum } from "@/server/services/curriculum";
+import { computeTallies } from "@/lib/curriculum";
 import { PublicEventCard } from "@/components/public/PublicCards";
 import { WeaponPreferencePicker } from "@/components/plan/WeaponFilter";
 import { buttonClass } from "@/components/ui";
@@ -22,6 +25,7 @@ export default async function PublicWeekPage({ searchParams }: { searchParams: P
     return { meta, today, weekStart, weekEnd, events: (await getPublicEvents(weekStart, weekEnd, db)).map(fromPublic), phases: await getPhasesInRange(weekStart, weekEnd, db) };
   });
   const weapon = parseWeaponFilter((await cookies()).get(WEAPON_PREF_COOKIE)?.value);
+  const tallies = computeTallies(events, await getCurriculum(), today);
 
   return (
     <div className="space-y-3">
@@ -49,6 +53,7 @@ export default async function PublicWeekPage({ searchParams }: { searchParams: P
         renderEventHeader={(e) => <PublicEventCard event={e} weapon={weapon} />}
       />
       {events.length === 0 ? <p className="text-sm text-slate-600">Nothing has been published for this week yet.</p> : null}
+      {tallies.all.practices > 0 ? <ThemeTally tallies={tallies} title="This week by theme" initialWeapon={weapon} /> : null}
     </div>
   );
 }
