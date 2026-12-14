@@ -9,9 +9,7 @@ import { addDays, addMinutesToTime, formatClock, formatDateMedium, formatWeekRan
 import { INTENSITY_LABEL, PLAN_KINDS, type Intensity } from "@/lib/constants";
 import { displayTitle } from "@/lib/practice";
 import { analyzePractice, summarizeIssues } from "@/lib/timeline";
-import { prepareForSave } from "@/lib/prepare";
 import { fromRecord, type EventRecord, type ViewBlock, type ViewEvent } from "@/lib/view";
-import type { EventDoc } from "@/lib/schemas";
 import { WEAPONS, WEAPON_ABBR, WEAPON_LABEL, parseWeaponFilter, type Lane } from "@/lib/weapons";
 import { WeekView } from "@/components/calendar/WeekView";
 import type { PhaseLite } from "@/components/calendar/phases";
@@ -22,7 +20,6 @@ import { ThemeTally } from "@/components/curriculum/ThemeTally";
 import { useCurriculum } from "@/components/CurriculumContext";
 import { computeTallies } from "@/lib/curriculum";
 import { CheckboxField } from "@/components/editor/fields";
-import { docFromRecord } from "@/components/editor/useEventEditor";
 import { Button, buttonClass, cx, inputClass } from "@/components/ui";
 import { Modal, useCoach, useToast } from "./CoachContext";
 import { EventPanel } from "./EventPanel";
@@ -33,7 +30,6 @@ export function CoachWeek({ weekStart, initialRecords, phases }: { weekStart: st
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const toast = useToast();
   const { locations, today } = useCoach();
   const [records, setRecords] = useSyncedState(initialRecords);
   const [dialog, setDialog] = useState<null | "publish" | "duplicate">(null);
@@ -61,18 +57,6 @@ export function CoachWeek({ weekStart, initialRecords, phases }: { weekStart: st
   const upsert = useCallback((rec: EventRecord) => setRecords((prev) => (prev.some((r) => r.id === rec.id) ? prev.map((r) => (r.id === rec.id ? rec : r)) : [...prev, rec].sort((a, b) => a.date.localeCompare(b.date)))), [setRecords]);
   const views = useMemo(() => records.filter((r) => r.date >= weekStart && r.date <= addDays(weekStart, 6)).map((r) => fromRecord(r, locations)), [records, locations, weekStart]);
   const byId = useMemo(() => new Map(records.map((r) => [r.id, r])), [records]);
-
-  async function saveInline(id: string, patch: Partial<EventDoc>) {
-    const rec = byId.get(id);
-    if (!rec) return;
-    try {
-      const r = await api<{ event: EventRecord }>(`/api/events/${id}`, { method: "PUT", body: { baseVersion: rec.version, doc: prepareForSave({ ...docFromRecord(rec), ...patch }) } });
-      upsert(r.event);
-    } catch (e) {
-      toast({ message: e instanceof ApiError ? (e.isConflict ? "Changed elsewhere — refreshed with the latest version." : e.message) : "Save failed.", tone: "error" });
-      if (e instanceof ApiError && e.isConflict) router.refresh();
-    }
-  }
 
   const unpublished = records.filter((r) => r.publication !== "published");
   const { curriculum } = useCurriculum();
@@ -126,7 +110,6 @@ export function CoachWeek({ weekStart, initialRecords, phases }: { weekStart: st
               anchor={!!byId.get(e.id)?.anchor}
               selected={e.id === selectedId}
               onOpen={() => setParam("e", e.id)}
-              onSave={(patch) => saveInline(e.id, patch)}
               onCancel={() => {
                 setRequest({ id: e.id, dialog: "cancel", n: Date.now() });
                 setParam("e", e.id);
@@ -182,18 +165,16 @@ function CoachEventHeader({
   anchor,
   selected,
   onOpen,
-  onSave,
   onCancel,
 }: {
   event: ViewEvent;
   anchor: boolean;
   selected: boolean;
   onOpen: () => void;
-  onSave: (patch: Partial<EventDoc>) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [theme, setTheme] = useSyncedState(event.theme);
   const isPlan = PLAN_KINDS.includes(event.kind);
+  const subtitle = event.theme && event.theme.trim().toLowerCase() !== displayTitle(event).trim().toLowerCase() ? event.theme : "";
   const timeline = isPlan && event.blocks.length ? analyzePractice(event.blocks, event.targetMinutes) : null;
   const issues = timeline ? summarizeIssues(timeline) : [];
   const coaches = event.coachAssignments;
@@ -210,39 +191,19 @@ function CoachEventHeader({
             📌 Anchor
           </span>
         ) : null}
-        {isPlan && event.status !== "canceled" ? (
-          <button type="button" onClick={onCancel} className="ml-auto rounded px-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50" aria-label={`Cancel the ${formatDateMedium(event.date)} practice`}>
-            Cancel…
-          </button>
-        ) : null}
       </div>
       <button type="button" onClick={onOpen} className={cx("mt-0.5 block w-full text-left text-[13px] font-semibold leading-tight text-gl-blue underline-offset-2 hover:underline", event.status === "canceled" && "line-through")}>
         {displayTitle(event)}
       </button>
-      {isPlan ? (
-        <div className="mt-1 space-y-1">
-          <label className="block">
-            <span className="sr-only">Theme for {formatDateMedium(event.date)}</span>
-            <input
-              className={cx(inputClass, "h-7 px-1.5 py-0.5 text-xs")}
-              value={theme}
-              placeholder="Theme"
-              onChange={(e) => setTheme(e.target.value)}
-              onBlur={() => theme !== event.theme && void onSave({ theme })}
-              onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-            />
-          </label>
-          <label className="block">
-            <span className="sr-only">Intensity for {formatDateMedium(event.date)}</span>
-            <select className={cx(inputClass, "h-7 px-1 py-0.5 text-xs")} value={event.intensity ?? ""} onChange={(e) => void onSave({ intensity: e.target.value ? Number(e.target.value) : null })}>
-              <option value="">Intensity —</option>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <option key={n} value={n}>
-                  {n} · {INTENSITY_LABEL[n as Intensity]}
-                </option>
-              ))}
-            </select>
-          </label>
+      {isPlan && event.status !== "canceled" ? (
+        <div className="mt-1 space-y-0.5">
+          {subtitle || event.intensity ? (
+            <p className="text-slate-600">
+              {subtitle}
+              {subtitle && event.intensity ? " · " : ""}
+              {event.intensity ? <span title="Intensity (1–5)">{INTENSITY_LABEL[event.intensity as Intensity]}</span> : null}
+            </p>
+          ) : null}
           {timeline ? (
             <p className="flex flex-wrap gap-1" aria-label="Minutes per weapon">
               {WEAPONS.map((w) => (
@@ -254,10 +215,14 @@ function CoachEventHeader({
               <span className="text-slate-500">/ {event.targetMinutes} min</span>
             </p>
           ) : (
-            <p className="text-slate-500">No plan yet</p>
+            <button type="button" onClick={onOpen} className="text-left text-slate-500 underline-offset-2 hover:underline">
+              No plan yet — add drills
+            </button>
           )}
           {issues.length ? <p className="text-amber-800">⚠ {issues.length} timing warning{issues.length === 1 ? "" : "s"}</p> : null}
         </div>
+      ) : event.status === "canceled" && event.cancelReason ? (
+        <p className="mt-0.5 text-rose-800">{event.cancelReason}</p>
       ) : event.meet?.busDepart ? (
         <p className="mt-0.5 text-slate-700">Bus {formatClock(event.meet.busDepart, { compact: true })}{event.meet.busReturn ? ` · back ~${formatClock(event.meet.busReturn, { compact: true })}` : ""}</p>
       ) : null}
@@ -266,6 +231,13 @@ function CoachEventHeader({
           {coaches.shared ? `Lead: ${coaches.shared}` : ""}
           {WEAPONS.filter((w) => coaches[w]).map((w) => ` · ${WEAPON_ABBR[w]}: ${coaches[w]}`)}
         </p>
+      ) : null}
+      {isPlan && event.status !== "canceled" ? (
+        <div className="mt-1 flex justify-end border-t border-slate-100 pt-1">
+          <button type="button" onClick={onCancel} className="rounded px-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50" aria-label={`Cancel the ${formatDateMedium(event.date)} practice`}>
+            Cancel practice…
+          </button>
+        </div>
       ) : null}
     </div>
   );

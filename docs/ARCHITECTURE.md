@@ -21,7 +21,7 @@ No paid or commercially licensed component is used. Calendar views are purpose-b
 ```
 src/
   app/                     Next.js routes
-    (public)/              public read-only site: /, /week, /month, /e/[id], /season
+    (public)/              public read-only site: /, /week, /month, /e/[id], /season, /subscribe
     coach/                 coach workspace (requires sign-in)
     api/                   JSON API (coach + admin + public feed + health)
     login, setup, invite/[token], reset/[token], forgot, recover
@@ -33,11 +33,19 @@ src/
     projection.ts          PUBLIC PROJECTION (privacy boundary)
     schemas.ts             zod schemas for every document
     dates.ts               time-zone and DST-safe date math
-    importFormat.ts, ics.ts, drills.ts, prepare.ts, ...
+    curriculum.ts          themes/categories, drill-count roll-ups, levels, theme suggestions
+    planLayout.ts          student practice layout (together blocks vs. weapon squad windows)
+    shift.ts               cancel-and-move helpers (which fields travel with a plan)
+    competitionParse.ts    parser for the official DigitalSports/LeagueMinder pages
+    appearance.ts          color presets → CSS variables
+    icsFeed.ts             public calendar subscription (RFC 5545)
+    drillText.ts           workout-style dose wording, diagram snippets
+    importFormat.ts, ics.ts (import), drills.ts, prepare.ts, phases.ts, ...
   server/                  server-only code
     db/                    Drizzle schema + connection pool
     auth/                  password hashing, sessions, rate limiting
-    services/              business logic (events, publishing, library, accounts, import/export, demo)
+    services/              business logic (events, publishing, library, accounts, import/export, demo,
+                           curriculum, competitions (official schedule sync), shift, media)
     http.ts                route wrapper: authentication, authorization, CSRF, error mapping
 drizzle/                   SQL migrations (applied by scripts/migrate.mjs)
 tests/unit, tests/integration, tests/e2e
@@ -152,7 +160,35 @@ Library drills live in `drills`. Inserting one into a practice **copies** its co
 - **CSRF**: mutating requests must come from the site's own origin (`Origin` / `Sec-Fetch-Site` check), in addition to SameSite cookies.
 - **Rate limiting** (stored in Postgres, so it works across serverless instances) covers login, setup, recovery, forgot-password and token use.
 - **XSS**: coach-written text is a small Markdown subset rendered to React elements. Raw HTML is never interpreted, and links are limited to http(s)/mailto. The server also strips HTML tags and control characters on save. Responses carry a nonce-based CSP (`src/proxy.ts`), `X-Frame-Options: DENY`, `nosniff`, and a strict referrer policy.
-- **Privacy**: public routes read only `public_events`, `public_phases`, public season fields and team settings — never `events`, `tracks`, `phases`, backups or batches. Track names, descriptions, private/completed notes and backup labels are coach-only. Event IDs are random UUIDs; a draft's ID returns 404 publicly. Permanent purge and backup deletion are administrator-only; exports require an administrator and are sent with `no-store`. No secrets are in browser code.
+- **Privacy**: public routes read only `public_events`, `public_phases`, public season fields, team settings, the (non-private) curriculum names/colors and pictures shown in published practices — never `events`, `tracks`, `phases`, backups, batches or sync internals. The calendar feed is built from the same public projections. Track names, descriptions, private/completed notes and backup labels are coach-only. Event IDs are random UUIDs; a draft's ID returns 404 publicly. Permanent purge and backup deletion are administrator-only; exports require an administrator and are sent with `no-store`. No secrets are in browser code.
+
+## Curriculum themes and roll-ups
+
+`curriculum_themes` (weapon `all`/`foil`/`epee`/`saber`, key, name, description, color, order, archived) and `curriculum_categories` are **shared** across tracks; migration 0003 seeds a sample curriculum for every weapon. Blocks and drills carry optional `themeId`/`categoryId` (inside the event document / drill details, so they travel with copies, snapshots, track duplicates, exports and publication). Roll-ups are computed on the fly from the events being viewed (`computeTally`): one drill = one count, past = done unless logged skipped, future = planned, canceled practices excluded, all-weapon drills counted once in the overall view. Levels are thresholds on drills done per theme. Public pages compute the same roll-ups from published projections only. Archiving a theme hides it from pickers but keeps old references readable.
+
+## Official competition schedule sync
+
+`services/competitions.ts` fetches the DigitalSports team schedule (URL in team settings) and each event's LeagueMinder *Game Info* page (bus departure from *Transportation Arrangements*), parses them (`lib/competitionParse.ts`, tested against saved fixtures) and applies a **three-way merge**: `competition_sync_items` stores the last official value per competition, so only fields that *changed officially* are written, and a coach's own edit survives until the official value changes again. Matching links an official item to an existing event by date (or its “rescheduled from” date) plus opponent/title tokens; unmatched items are created in every track of the season. Changes to published events are published as logistics-only updates (with a public notice) using the same path as the quick logistics update, so unfinished practice edits never leak. Runs: Vercel Cron daily (`vercel.json`, `/api/cron/competitions`, `CRON_SECRET`), a background check after a coach page renders when the last run is > 20 h old, and the manual button (with a dry-run preview). Each run is recorded in `competition_sync_runs`.
+
+## Cancel and move plans
+
+`services/shift.ts` previews and applies “cancel this practice and move the plans forward” in one transaction (season/track/row locks, optimistic versions, operation id). The chain is the canceled day plus the following practice/recovery days up to the day before the next meet or tournament (or a chosen date), minus kept days (anchors, pre-competition-looking days, logged days, and days the coach ticks). Only plan fields (`PLAN_FIELDS`: title, theme, intensity, target minutes, objectives, equipment, summaries, level notes, links, blocks) move; date, times, venue, coaches, announcement and notes stay with the day; per-drill logs are reset. The coach picks which plan drops out. Publishing options reuse the status-only cancellation path and the selected-events publisher. A stale preview (chain or versions changed) is refused with `409 shift_stale`.
+
+## Imports: date scope and replacement
+
+Imports default to `scope: "future"`: file events before today are skipped and past or logged track events are never changed (`keptPast`). `replace: true` moves the track's events of the file's kinds that the file no longer contains (within scope) into one `clear_batches` row (`target: "import"`), restorable from Trash. Themes are upserted (shared). Pictures uploaded with the file are stored inside the same transaction, so a dry run stores nothing.
+
+## Pictures (media)
+
+`media` stores uploaded images in PostgreSQL (≤ 3 MB, type sniffed from the bytes: PNG/JPEG/GIF/WebP; SVG refused; deduplicated by SHA-256). Blocks and drills reference them by id. `GET /api/media/:id` serves any picture to signed-in coaches, and to everyone else only when a **published** practice shows it, with a sandboxing CSP and `nosniff`.
+
+## Appearance
+
+`team_settings.appearance` holds `{ preset, colors, selection }`. `lib/appearance.ts` turns it into CSS variables (`--color-foil`, `-soft`, `-ink`, `-on`, school navy/scarlet…) injected by `AppearanceStyle` on coach and public layouts, overriding the defaults in `globals.css`; readable text colors are picked by contrast. Only administrators can change it (`PUT /api/admin/appearance`).
+
+## Public calendar feed
+
+`GET /api/public/calendar.ics` (`?only=meets` for competitions) renders published events from about 3 months back to 10 months ahead as iCalendar, with the logical event id as `UID` (so moves and cancellations update in place on subscribers' phones), times in UTC, folded lines, and only fields from the public projection. `/subscribe` explains how to add it on iPhone, Google Calendar and Outlook.
 
 ## Ready for a future AI integration
 

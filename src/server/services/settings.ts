@@ -1,4 +1,5 @@
 import "server-only";
+import { cleanAppearance } from "@/lib/appearance";
 import { asc, eq, isNull, sql } from "drizzle-orm";
 import { getDb, type DbOrTx } from "@/server/db";
 import { locations, teamSettings } from "@/server/db/schema";
@@ -44,6 +45,18 @@ export async function updateSettings(actor: SessionUser, input: unknown): Promis
     .values({ id: 1, ...data, updatedBy: actor.id })
     .onConflictDoUpdate({ target: teamSettings.id, set: { ...data, updatedBy: actor.id, updatedAt: sql`now()` } });
   await audit(db, actor.id, "settings.updated", {});
+  return getSettings(db);
+}
+
+/** Site colors (Admin → Appearance). Only validated hex colors are stored. */
+export async function updateAppearance(actor: SessionUser, input: unknown): Promise<TeamSettings> {
+  const appearance = cleanAppearance(input);
+  const db = getDb();
+  await db
+    .insert(teamSettings)
+    .values({ id: 1, appearance, updatedBy: actor.id })
+    .onConflictDoUpdate({ target: teamSettings.id, set: { appearance, updatedBy: actor.id, updatedAt: sql`now()` } });
+  await audit(db, actor.id, "settings.appearance", { preset: appearance.preset, selection: appearance.selection });
   return getSettings(db);
 }
 

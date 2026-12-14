@@ -5,7 +5,7 @@ import { addMinutesToTime, formatClock, formatDuration, formatElapsed } from "@/
 import { analyzePractice } from "@/lib/timeline";
 import { layoutPlan, blockStyle, type Merged, type PlanItem, type SquadItem, type TogetherItem } from "@/lib/planLayout";
 import { computeTally } from "@/lib/curriculum";
-import { doseLabel } from "@/lib/drillText";
+import { DoseChip, DoseDetail } from "./Dose";
 import { youTubeId } from "@/lib/text";
 import { WEAPONS, WEAPON_LABEL, type Weapon, type WeaponFilter } from "@/lib/weapons";
 import type { ViewBlock, ViewEvent } from "@/lib/view";
@@ -142,9 +142,9 @@ function TimelineBar({ items, span, event, lanes }: { items: Array<PlanItem<B>>;
               className="absolute inset-y-0 flex items-center overflow-hidden border-r-2 border-white px-1.5 text-[11px] font-bold leading-tight text-white hover:brightness-110"
               style={{ left: pct(it.start), width: pct(it.end - it.start), ...style, textShadow: "0 1px 2px rgba(0,0,0,.45)" }}
               title={`${clock(event, it.start)}–${clock(event, it.end)} · ${label}`}
+              aria-label={`${clock(event, it.start)}–${clock(event, it.end)}: ${label}`}
             >
-              {w >= 22 ? <span className="line-clamp-2">{label}</span> : w >= 8 ? <span className="hidden line-clamp-2 @2xl:block">{label}</span> : null}
-              <span className="sr-only">{label}</span>
+              {w >= 22 ? <span className="line-clamp-2">{label}</span> : w >= 8 ? <span className="hidden @2xl:block"><span className="line-clamp-2">{label}</span></span> : null}
             </a>
           );
         })}
@@ -304,7 +304,6 @@ function DrillBody({
   ink?: string;
   hideCoach?: boolean;
 }) {
-  const dose = doseLabel(b);
   const meta = [typeLabel, who, !hideCoach && b.coach ? `Led by ${b.coach}` : "", b.station].filter(Boolean);
   const more = Boolean(b.objective || b.setup || b.partnerRoles || b.rotation || b.successCriteria || b.equipment.length || Object.values(b.variations).some(Boolean));
   const skipped = coachView && b.done === false;
@@ -313,13 +312,13 @@ function DrillBody({
       <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
         <h4 className={cx("min-w-0 flex-1 font-bold leading-snug text-slate-900", compact ? "text-[15px]" : "text-base @lg:text-lg", skipped && "line-through")}>
           {b.title || "Activity"}
-          {dose && dose.length <= 28 ? <span className="ml-2 inline-block whitespace-nowrap rounded-md bg-slate-900 px-1.5 py-0.5 align-middle text-[11px] font-bold text-white">{dose}</span> : null}
+          <DoseChip b={b} className="ml-2" />
         </h4>
         {flagged ? <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">⚠ Overlap</span> : null}
         {coachView && b.done === true ? <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-900">✓ Done</span> : null}
         {skipped ? <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-bold text-slate-800">Skipped</span> : null}
       </div>
-      {dose && dose.length > 28 ? <p className="inline-block max-w-full rounded-md bg-slate-900 px-2 py-0.5 text-[11px] font-bold leading-snug text-white">{dose}</p> : null}
+      <DoseDetail b={b} />
       {meta.length ? (
         <p className="text-xs font-semibold" style={ink ? { color: ink } : undefined}>
           {meta.join(" · ")}

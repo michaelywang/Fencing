@@ -13,7 +13,7 @@ import { DrillEssentials, DrillMoreDetails } from "@/components/editor/DrillEsse
 import { ThemeChip } from "@/components/curriculum/ThemeDot";
 import { useCurriculum } from "@/components/CurriculumContext";
 import { THEME_WEAPON_LABEL } from "@/lib/curriculum";
-import { doseLabel } from "@/lib/drillText";
+import { DoseChip, DoseDetail } from "@/components/plan/Dose";
 import { mediaUrl } from "@/components/media/upload";
 import { Modal, useToast } from "./CoachContext";
 import { useTrack } from "./TrackBar";
@@ -159,7 +159,6 @@ export function DrillLibrary() {
       <ul className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">
         {shown?.map((d) => {
           const th = idx.theme(d.details.themeId);
-          const dose = doseLabel(d.details);
           const summary = d.details.summary || d.details.objective;
           return (
             <li key={d.id} className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white" data-testid="drill-card">
@@ -169,8 +168,9 @@ export function DrillLibrary() {
                   <div className="min-w-0 flex-1">
                     <h2 className="font-bold leading-snug text-slate-900">
                       {d.title}
-                      {dose ? <span className="ml-1.5 whitespace-nowrap rounded bg-slate-800 px-1.5 py-0.5 align-middle text-[11px] font-bold text-white">{dose}</span> : null}
+                      <DoseChip b={d.details} className="ml-1.5" />
                     </h2>
+                    <DoseDetail b={d.details} clamp className="mt-0.5 font-normal text-slate-600" />
                     <p className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-slate-600">
                       {d.weapons.length ? d.weapons.map((w) => <WeaponTag key={w} weapon={w} />) : <span className="rounded bg-shared px-1 font-bold text-white">All weapons</span>}
                       {d.durationMin ? <span>· {d.durationMin} min</span> : null}

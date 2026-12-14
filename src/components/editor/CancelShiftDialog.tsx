@@ -19,6 +19,9 @@ const shortDay = (d: string) => formatDateMedium(d);
  * move them forward one practice each (one plan drops out) or leave them.
  * Shows the week-by-week before/after for both choices before anything changes.
  */
+/** The editor could not save the latest edits before the preview. */
+class UnsavedEdits extends Error {}
+
 export function CancelShiftDialog({
   record,
   onClose,
@@ -42,29 +45,44 @@ export function CancelShiftDialog({
   const [publish, setPublish] = useState<PublishMode>(record.live.present ? "all" : "none");
   const [opId] = useState(() => crypto.randomUUID());
 
+  /**
+   * Fetches the preview and stores it (state is only set in promise callbacks,
+   * so the first load can start from an effect). `loading` must already be true.
+   */
+  const fetchPreview = useCallback(
+    (u: string | null) =>
+      beforeLoad()
+        .then((saved) => {
+          if (!saved) throw new UnsavedEdits();
+          return api<{ preview: ShiftPreview }>(`/api/events/${record.id}/shift-preview`, { body: { until: u } });
+        })
+        .then((r) => {
+          setPreview(r.preview);
+          setUntil(r.preview.until);
+        })
+        .catch((e: unknown) =>
+          setError(
+            e instanceof UnsavedEdits
+              ? "Your latest edits to this practice aren't saved yet. Close this, fix the save problem, then try again."
+              : e instanceof ApiError
+                ? e.message
+                : "Could not load the following practices.",
+          ),
+        )
+        .finally(() => setLoading(false)),
+    [beforeLoad, record.id],
+  );
   const load = useCallback(
     async (u: string | null) => {
       setLoading(true);
       setError(null);
-      try {
-        if (!(await beforeLoad())) {
-          setError("Your latest edits to this practice aren't saved yet. Close this, fix the save problem, then try again.");
-          return;
-        }
-        const r = await api<{ preview: ShiftPreview }>(`/api/events/${record.id}/shift-preview`, { body: { until: u } });
-        setPreview(r.preview);
-        setUntil(r.preview.until);
-      } catch (e) {
-        setError(e instanceof ApiError ? e.message : "Could not load the following practices.");
-      } finally {
-        setLoading(false);
-      }
+      await fetchPreview(u);
     },
-    [beforeLoad, record.id],
+    [fetchPreview],
   );
 
   useEffect(() => {
-    void load(null);
+    void fetchPreview(null); // `loading` starts as true
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

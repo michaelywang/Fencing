@@ -111,10 +111,23 @@ Rollback: the migration cannot be reversed in place. Restore the pre-deploy chec
 
 Verified by `tests/integration/legacy-upgrade.test.ts` (a populated previous-release database upgraded through the real migration runner: byte-identical public payloads and revisions, same links, preserved unpublished edits and Trash) and by the fresh-install path every test run uses.
 
+## December 2026 upgrade (migration `0003_curriculum`)
+
+Deploying runs `drizzle/0003_curriculum.sql` automatically (one transaction). It adds the curriculum tables (with a sample curriculum for all three weapons), `media`, the competition-sync tables, `team_settings` columns for the official schedule URL / auto-publish / appearance, and `kind` on phases (`break` for names like *recess*, *holiday*, *break*, *closed*; everything else `focus`, which is hidden from calendars). Events, links, published payloads, accounts and Trash are not changed. Take the usual checkpoint first (Neon time or `pg_dump`).
+
+## Official schedule sync
+
+- **Schedule:** Vercel Cron calls `/api/cron/competitions` daily (`vercel.json`). Set `CRON_SECRET` in Vercel (any long random string) so only Vercel's scheduler can call it; without it, the endpoint still runs at most once per ~20 hours. Coaches opening the planner also trigger a background check when the last one is older than ~20 hours, and *Meets → Check official schedule now* runs it on demand.
+- **Source:** *Meets → settings* holds the DigitalSports team schedule URL (administrators). The network must allow `wearegl.digitalsports.com` (and the LeagueMinder *Game Info* host it links to).
+- **When the official site changes its layout**, the check reports an error on the Meets page and changes nothing. The parser is `src/lib/competitionParse.ts`; refresh the saved pages in `tests/fixtures/digitalsports/` and adjust.
+- Each run is listed on the Meets page (time, trigger, counts, what changed).
+
 ## Limits (Vercel + Neon)
 
 - One request handles a whole season: up to **2,000 events** per bulk operation (publish, replace, clear, restore, duplicate track) and 1,500 per import file. Larger scopes are refused with a clear message **before** anything changes; split them by date range. Each operation is one transaction — never a sequence of partial commits.
 - A full-season replacement or import touches the database a few thousand times; with Vercel and Neon in the same region this takes seconds. Keep the Vercel function in the Neon region (see DEPLOYMENT.md).
+- Pictures: up to 3 MB each, stored in the database (they count toward Neon storage); an import accepts up to 300 pictures.
+- Cancel-and-move looks at most 60 days ahead and 20 practices.
 
 ## Monitoring
 

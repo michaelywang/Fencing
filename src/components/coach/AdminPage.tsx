@@ -7,6 +7,7 @@ import { formatTimestamp } from "@/lib/dates";
 import { Button, Notice, Spinner, cx, inputClass } from "@/components/ui";
 import { CheckboxField, NumberField, SelectField, TextArea, TextField, TimeField } from "@/components/editor/fields";
 import { useCoach, useToast } from "./CoachContext";
+import { AppearanceSettingsSection } from "./AppearanceSettings";
 
 interface UserRow {
   id: string;
@@ -71,6 +72,7 @@ export function AdminPage() {
       <h1 className="text-xl font-bold text-slate-900">Admin</h1>
       <Coaches />
       <TeamSettings timezoneHint={ctxSettings.timezone} />
+      <AppearanceSettingsSection />
       <Locations />
       <DataSection />
     </div>

@@ -26,7 +26,6 @@ export function sniffImageType(b: Buffer): string | null {
 export function cleanFilename(name: string): string {
   return name
     .replace(/[\\/]/g, "_")
-    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f<>"'`]/g, "")
     .trim()
     .slice(0, 160);

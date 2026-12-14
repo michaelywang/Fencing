@@ -8,6 +8,9 @@ import { listDrills } from "@/server/services/library";
 import { getPublicEvent } from "@/server/services/public";
 import { icsToImport } from "@/lib/ics";
 import { analyzePractice } from "@/lib/timeline";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/server/db";
+import { phases } from "@/server/db/schema";
 import { makeUser, resetDb, SECRET, TRACK_A } from "./helpers";
 import type { SessionUser } from "@/server/auth/sessions";
 
@@ -54,6 +57,16 @@ describe("import format", () => {
     const parry = first.blocks.find((b) => b.title.includes("Parry 4"))!;
     expect(parry.source?.drillId).toBeTruthy();
     expect(parry.cues).toEqual(["Small parry", "Don't pull back"]);
+    // curriculum mapping, workout-style dose and ASCII diagram come through the drill reference
+    expect(parry.themeId).toBeTruthy();
+    expect(parry.categoryId).toBeTruthy();
+    expect(parry.sets).toBe("3");
+    const ladder = first.blocks.find((b) => b.title.includes("Footwork ladder"))!;
+    expect(ladder.themeId).toBeTruthy();
+    expect(ladder.diagram).toContain("LUNGE");
+    expect(events.find((e) => e.date === "2026-12-14")?.anchor).toBe(true);
+    const imported = await getDb().select().from(phases).where(eq(phases.trackId, TRACK_A));
+    expect(imported.map((p) => [p.name, p.kind])).toEqual([["EXAMPLE Winter recess", "break"]]);
     const meet = events.find((e) => e.kind === "meet")!;
     expect(meet.meet?.busDepart).toBe("14:45");
     expect(meet.locationNote).toContain("Example High School");

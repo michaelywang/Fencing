@@ -12,20 +12,28 @@ Everything happens in the browser and saves to the shared online database, so th
 
 The bar under the menu always shows both: **Editing Track B** (amber) and, separately, when the *public schedule* last changed.
 
+The menu keeps the everyday pages in view — **Week · Month · Season · Drills · Themes · Meets · Publish** — and puts the occasional tools under **More** (*Import a plan*, *Tracks*, *Templates*, *Published backups*, *Trash*, and for administrators *Admin & colors*). On a phone everything is under **Menu**.
+
+What changed in December 2026 (themes, official schedule sync, cancel-and-move, the new practice page, colors, calendar subscriptions…) is summarized in [CHANGES.md](CHANGES.md).
+
 ## The views
 
 | View | Where | Use it for |
 | --- | --- | --- |
-| **Month** | *Month* | The track's season shape: phases, meets, intensity, draft/published status. Drag cards between days to move them. Click a card to edit it in the side panel. **Clear…** opens the clear-schedule dialog |
-| **Week** | *Week* | The week's practices side by side, one row per lane (Shared / Foil / Épée / Saber). Inline theme/intensity edits. Publish, preview or duplicate the week |
+| **Week** | *Week* | The week's practices side by side, one row per lane (Shared / Foil / Épée / Saber), each drill with its theme color. Click a card to edit it; **Cancel practice…** on each card. Publish, preview or duplicate the week. *This week by theme* underneath |
+| **Month** | *Month* | The track's season shape: breaks, meets, intensity, draft/published status. Drag cards between days to move them. Click a card to edit it in the side panel. **Clear…** opens the clear-schedule dialog. Theme totals for the month underneath |
 | **Practice editor** | Side panel, or *Full page* | The timed plan, details, private notes, history (private versions + public changes) |
-| **Drill library / Templates** | *Drill library*, *Templates* | The shared library, plus items marked “Only in Track B” that belong to one track |
-| **Season** | *Season* | The track's season overview and **its** training phases; season name/dates; publishing phases |
-| **Tracks** | *Tracks* | Create, duplicate, rename, open and remove tracks |
+| **Season** | *Season* | The track's season overview, **theme progress and levels**, the week-by-week theme heat map, and the track's **breaks** (winter recess, closures) |
+| **Drills** | *Drills* | The drill library as cards (theme color, sets × reps, one-line description, picture), plus items marked “Only in Track B” |
+| **Themes** | *Themes* | The curriculum: themes per weapon (and for all weapons) with their categories; colors; suggested themes for unfiled drills |
+| **Meets** | *Meets* | The official competition schedule next to the team calendar, with bus times; **Check official schedule now** |
 | **Publish** | *Publish* | Before/after review of this track against the public schedule; publish selected changes or replace a date range |
-| **Backups** | *Backups* | Three saved copies of the *public* schedule; one-click restore |
-| **Trash** | *Trash* | Deleted and cleared items (every age), restore and — for administrators — permanent deletion |
-| **Import** | *Import* | Load a planning file into the open track |
+| **Tracks** | *More → Tracks* | Create, duplicate, rename, open and remove tracks |
+| **Templates** | *More → Templates* | Reusable practice outlines |
+| **Published backups** | *More → Published backups* | Three saved copies of the *public* schedule; one-click restore |
+| **Trash** | *More → Trash* | Deleted and cleared items (every age), restore and — for administrators — permanent deletion |
+| **Import a plan** | *More → Import a plan* | Load a planning file into the open track (today and later, unless you include past dates) |
+| **Admin & colors** | *More → Admin & colors* (administrators) | Coaches, team settings, locations, **site colors** |
 
 Badges are always written out, never shown by color alone: **Draft** (only coaches see it), **Published** (this track matches what students see), **Changes** (students see something different), **Tentative**, **Canceled**, **Updated** (a recent logistics change), and intensity from *Recovery* to *Peak*.
 
@@ -49,12 +57,57 @@ Track names, descriptions, phases and private notes are never shown to students.
    - **Practice starts** and **Target minutes** (default 150).
    - **Shared** blocks for warm-up, footwork, breaks, the closing circle and equipment return; **Foil**, **Épée** and **Saber** blocks for the parallel parts. Weapon blocks at the same time run *simultaneously*.
    - **+ From drill library** inserts an editable copy of a drill (shared, or this track's own).
-   - Each block has time, minutes, coach, strip/station, objective, cues, steps, partners/rotation, sets/reps/work/rest, success criteria, variations, video links, a public note and a 🔒 private note.
+   - Tap a block to edit it. The essentials come first: **theme and category**, **sets / reps / work / rest** (shown like a workout card: *3 × 5 each side · 30 s on / 15 s off*), **In one line** (what students read first), **How** (a few short steps), **Cues**, a **Drawing (text diagram)** with ready-made stick-figure/strip snippets, and an optional **picture**. Objective, setup, partners, rotation, success criteria, variations and video links are under *More details*. Every block also has a public note and a 🔒 private note.
    - The **timing check** shows each weapon's minutes (e.g. *Foil 150/150 ✓*) and warns about gaps and overlaps. The weapon filter on the calendar only changes what you *see*; it never removes other weapons' blocks or changes what gets published.
 4. **Details** tab: type, title, date, times, location, confirmed or tentative, theme, intensity, objectives, the **announcement**, equipment, per-weapon summaries, coach assignments, level notes. Meets also get opponent, home/away, report time and bus times.
 5. **Private notes** tab: coaching notes and *completed notes* (what actually happened). Never published.
 
 Keyboard: **Ctrl/⌘+S** saves immediately.
+
+## Themes: what each drill builds
+
+Every drill can belong to a **theme** for its weapon (e.g. saber *Attacking on the march*) and, inside it, a **category** (*Direct attack*, *Compound attack*, *Beat attack*…). Shared themes such as *Footwork and distance* or *Conditioning and athleticism* are for all weapons. A sample curriculum for all three weapons (including the foil themes from the season notes) is installed; change it freely on the **Themes** page: rename, recolor, reorder, add or archive themes and categories. Imports can add or update themes too.
+
+- **Pick a theme** in the block editor (it suggests one from the drill's words) or in the drill library. *Themes → Suggest themes for unfiled drills* proposes themes for drills that have none; you review the suggestions before anything changes.
+- **Counting is deliberately simple: one drill = one count.** Past drills count as *done* (unless logged as skipped), future drills as *planned*, canceled practices count nothing.
+- **Week** and **Month** show *by theme* panels with a bar per theme (solid = done, striped = planned), grouped by weapon, a tally line at the end, and a weapon switch (All / Foil / Épée / Saber).
+- **Season** shows each theme's total, its **level** (*Introduced* at 1 drill, *Practicing* 5, *Reinforced* 12, *Competition-ready* 25) and a week-by-week heat map: gaps (themes not touched for weeks) and heavy concentration are easy to spot. Students see the same roll-ups on the public Season page from published practices.
+
+## Official competition schedule (bus times)
+
+The **Meets** page compares the team calendar with the athletic department's official schedule (the DigitalSports team page set under *Meets → settings*) including each event's **Game Info → Transportation Arrangements** bus time.
+- It checks automatically once a day (and when a coach opens the planner and the last check is more than ~20 hours old). **Check official schedule now** runs it on demand and shows exactly what changed.
+- Official values win for date, start time, venue, home/away, opponent, boys/girls, canceled/postponed and **bus departure**. Your own additions (report and return times, announcements, private notes) are kept unless the official value changes again.
+- Meets are for **boys and girls** unless the official listing says otherwise.
+- Changes go into every track. For events students already see, the change is published right away with a short *Updated* notice — only those logistics, never unfinished practice-plan edits. New meets are published automatically if *auto-publish* is on (administrators can turn it off).
+
+## Cancel a practice and move the plans forward
+
+For snow days, facility conflicts and other surprises: on the week card **Cancel practice…** (or in the editor *More → Cancel practice (move plans?)…*).
+
+1. Give a reason (e.g. *Snow day*).
+2. Choose **Move plans forward** or **Don't move anything**. The table shows every practice up to the next meet (*Look at practices through* changes the range) — **Now** and **After** for each day, week by week.
+3. **Anchor days stay put**: days marked *📌 Anchor day* (on the event's *Details*), days that look like pre-meet/pre-tournament work, and days that already have a logged result. Tick *Keep in place* to protect any other day.
+4. Because one day is lost, **one plan has to drop out**. The dialog lists the candidates (with their themes) and you pick which one — the most expendable plan, not necessarily the last one.
+5. Choose what students see: *Publish now: the cancellation and the moved plans*, *Publish only the cancellation now*, or *Keep it private for now*.
+
+The canceled day stays on the calendar as **Canceled** with the reason (“Snow day · Plan moved to Wed, Jan 13”). Times, venues, coaches and notes stay with their days; only the plans move.
+
+## Log what actually happened
+
+Past and today's practices open in **log mode**: each drill has **Done / Skipped** buttons, and *Completed notes* records what really happened. Edit the plan to match what you actually ran (swap a drill, change minutes) — no import needed. Skipped drills don't count toward theme progress. Imports never touch past or logged practices unless you explicitly include past dates.
+
+## Breaks
+
+*Season → Breaks & closures* lists the track's winter recess, holidays and facility closures. They show as a band on every calendar; *Publish breaks* makes them public. The old focus phases (“Reliable first action”, …) are hidden — themes replaced them — and can be turned into breaks or moved to Trash under *older training phases are hidden*.
+
+## Colors
+
+*More → Admin & colors → Appearance* (administrators). Start from a preset — **GL Scarlet & Navy** (recommended: navy headers and buttons, scarlet highlights, foil blue, épée green, saber scarlet), **Classic** (the original amber/green/violet) or **High contrast** (for bright gyms and projectors) — then change any single color. *Selected weapon buttons* can be a **solid fill** or a lighter **soft tint with an outline**. The preview shows the result before you save; it applies to the coach and student pages at once.
+
+## Pictures and drawings
+
+A drill or block can have a **text drawing** (monospace; use the *Strip*, *Two fencers*, *Footwork* or *Blade lines* snippets as a start) and/or a **picture** (PNG, JPEG, GIF or WebP up to 3 MB). Both show next to the drill on the student page. When importing, upload the pictures together with the JSON: they are linked by the file name in the drill's `"image"`, or automatically when a file is named like the drill's key or title.
 
 ## Publish
 
@@ -127,11 +180,15 @@ Everything cleared goes to **Trash as one batch** with whole documents (plans, n
 
 ## Import into a track
 
-*Import* (the target is the track open in this tab — the page says “Import into Track B”).
-1. Upload or paste the file → **Check file**: shows the target track, what will be created/updated/unchanged, events that become this track's version of an event another track has (same keys = same public link), keys that reuse something in Trash, and any **shared** changes it *would* make.
-2. **Import**. Events arrive as drafts in this track only; the public schedule never changes on import. If anything has an error, nothing is saved.
-3. Drills and templates in the file become **this track's own copies**; identical shared ones are simply reused. Tick *Also update the SHARED library…* only when you really want to change the shared library, venues or season dates — the check lists those changes first.
-4. The same file can go into Track A and Track B; re-importing an unchanged file changes nothing; importing again after clearing works.
+*More → Import a plan* (the target is the track open in this tab — the page says “Import into Track B”).
+1. Upload or paste the file (and any drill pictures) and choose **what the file should do**: *Replace this track's plan* (default — this track's events of the same kinds that are not in the file move to Trash as one restorable batch) or *Add and update only*.
+2. **Dates:** by default only **today and later** change. Past practices stay exactly as they happened. *Include past dates* (with a confirmation) lets the file change or remove past events too.
+3. **Check file**: shows the target track, what will be created/updated/unchanged/removed, past events that were kept, theme changes, linked and missing pictures, events that become this track's version of an event another track has (same keys = same public link), keys that reuse something in Trash, and any **shared** changes it *would* make.
+4. **Import**. Events arrive as drafts in this track only; the public schedule never changes on import. If anything has an error, nothing is saved.
+5. Drills and templates in the file become **this track's own copies**; identical shared ones are simply reused. Tick *Also update the SHARED library…* only when you really want to change the shared library, venues or season dates — the check lists those changes first. Themes in the file are shared and are listed under *theme changes*.
+6. The same file can go into Track A and Track B; re-importing an unchanged file changes nothing; importing again after clearing works.
+
+The *AI prompt* on the Import page asks an assistant for short, workout-style drills mapped to your themes; see [IMPORT_FORMAT.md](IMPORT_FORMAT.md).
 
 ## Duplicate practices and weeks
 
@@ -150,22 +207,29 @@ Copies are new **drafts** in the same track. (Duplicating a whole *track* is dif
 ## Walkthroughs
 
 **Preseason (planning the winter):**
-1. *Season*: create the season (it starts with Track A). Add phases to Track A.
+1. *Season*: create the season (it starts with Track A). Add the winter recess and other breaks to Track A. Check the themes on *Themes*.
 2. *Import* an AI-generated season into Track A (Check → Import).
 3. *Tracks*: duplicate A into B; import or edit an alternative December in B. Optionally create C from the published schedule.
 4. Compare in two tabs; *Publish → Review changes* on each to see how each differs from what's posted.
-5. From the winning track: *Publish → Entire season → Replace published schedule* (backup saved), and *Season → Publish these phases*.
+5. Compare theme coverage on each track's *Season* page (gaps and over-concentration).
+6. From the winning track: *Publish → Entire season → Replace published schedule* (backup saved), and *Season → Publish breaks*.
 
 **In season (week to week):**
 1. Open the posted track; revise Tuesday's drills (private draft).
 2. *Week → Publish week* (or *Save & publish changes* in the editor) — only that week/event changes publicly.
-3. After practice, add *completed notes* (never published, never overwritten by later publishing).
-4. Snow day: *Quick logistics update* or *Cancel event…* — published immediately, your unfinished edits stay private.
-5. Wrong publish? *Backups → Restore public schedule* (one click, reversible) or *History → Public changes → Undo*.
+3. After practice, mark drills *Done/Skipped* and add *completed notes* (never published, never overwritten by later publishing).
+4. Snow day: *Cancel practice…* on the week card and move the plans forward (pick which plan drops), or a *Quick logistics update* to move the time — published immediately, your unfinished edits stay private.
+5. Bus times: the *Meets* page picks up changes on the official schedule every day; press *Check official schedule now* after hearing of a change.
+6. Wrong publish? *Backups → Restore public schedule* (one click, reversible) or *History → Public changes → Undo*.
 
 ## Administrators
 
-*Admin*: coaches (invite, reset link, role, disable), team settings, locations, demo season, and the **planning export** (*Import* page: one track, or every season and track). Only administrators can permanently delete from Trash or delete a saved backup.
+*Admin & colors*: coaches (invite, reset link, role, disable), team settings, locations, demo season, **site colors**, the official schedule settings (on *Meets*), and the **planning export** (*Import* page: one track, or every season and track). Only administrators can permanently delete from Trash or delete a saved backup.
+
+## For students and families
+
+- The public link shows **Today**, **Week**, **Month** and **Season**. Each practice page has a timeline bar, color-coded drill cards (sets × reps, one-liner, steps, cues, drawings and pictures — no clicking to expand) and side-by-side weapon squad panels; *My weapon* shows only one squad.
+- **📅 Add to your calendar** (bottom of every page) subscribes a phone calendar to the published schedule — everything, or meets only. Times, bus changes and cancellations update on their own.
 
 ## Privacy rules of thumb
 

@@ -35,10 +35,10 @@ for (const [name, device] of Object.entries(SIZES)) {
       // Choose a weapon; it is remembered on this device.
       await page.getByRole("group", { name: "My weapon" }).first().getByRole("button", { name: "Épée" }).click();
       await expect(page.getByRole("group", { name: "My weapon" }).first().getByRole("button", { name: "Épée" })).toHaveAttribute("aria-pressed", "true");
-      const plan = page.getByRole("table", { name: /Practice schedule/ }).or(page.locator("table").filter({ hasText: "Time" })).first();
+      const plan = page.getByTestId("practice-plan").first();
       await expect(plan).toBeVisible();
-      await expect(plan.getByRole("columnheader", { name: "Épée" })).toBeVisible();
-      await expect(plan.getByRole("columnheader", { name: "Foil" })).toHaveCount(0);
+      await expect(plan.getByRole("region", { name: "Épée squad" }).first()).toBeVisible();
+      await expect(plan.getByRole("region", { name: "Foil squad" })).toHaveCount(0);
       await page.reload();
       await expect(page.getByRole("group", { name: "My weapon" }).first().getByRole("button", { name: "Épée" })).toHaveAttribute("aria-pressed", "true");
       await expectNoHorizontalScroll(page);
@@ -61,11 +61,16 @@ for (const [name, device] of Object.entries(SIZES)) {
       await page.getByRole("link", { name: "Full page" }).first().click();
       await page.waitForURL(/\/e\//);
       await expectNoHorizontalScroll(page);
-      const firstInstructions = page.getByText("Show instructions").first();
-      await page.getByRole("button", { name: "Expand all" }).click();
-      await expect(page.getByText("Hide instructions").first()).toBeVisible();
-      await page.getByRole("button", { name: "Collapse all" }).click();
-      await expect(firstInstructions).toBeHidden();
+      // Everything is readable without expanding anything: timeline bar, activity cards, squad panels.
+      await expect(page.getByRole("navigation", { name: "Practice timeline" })).toBeVisible();
+      await expect(page.getByTestId("plan-block").first()).toBeVisible();
+      await expect(page.getByText("Show instructions")).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "Foil squad" }).first()).toBeVisible();
+      // One weapon: only that squad's drills remain.
+      await page.getByRole("group", { name: /weapon/i }).first().getByRole("button", { name: "Saber" }).click();
+      await expect(page.getByRole("region", { name: "Saber squad" }).first()).toBeVisible();
+      await expect(page.getByRole("region", { name: "Foil squad" })).toHaveCount(0);
+      await expectNoHorizontalScroll(page);
       await shot(page, `${name}-public-practice`);
     });
 

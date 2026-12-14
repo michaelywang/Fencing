@@ -66,6 +66,7 @@ Once SMTP is set, coaches can also reset their own password from `/forgot`.
 | `RECOVERY_TOKEN` | break-glass only | Enables `/recover` while set (24+ chars). Normally **unset** |
 | `SMTP_*` | optional | Outgoing email for invites/resets |
 | `DB_POOL_MAX` | optional | Connections per server instance (default 5) |
+| `CRON_SECRET` | recommended | Lets only Vercel Cron call the daily official-schedule check (`/api/cron/competitions`) |
 
 The full template, with no secrets, is in [`.env.example`](../.env.example).
 

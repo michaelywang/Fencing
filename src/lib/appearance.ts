@@ -117,25 +117,34 @@ export function readableOn(hex: string): "#ffffff" | "#111827" {
   return contrastWhite >= contrastBlack ? "#ffffff" : "#111827";
 }
 
+/** The design tokens (CSS variables) for a palette. */
+export function paletteVars(p: Palette): Record<string, string> {
+  const c = p.colors;
+  const out: Record<string, string> = {};
+  for (const name of ["shared", "foil", "epee", "saber"] as const) {
+    const base = c[name];
+    out[`--color-${name}`] = base;
+    out[`--color-${name}-soft`] = shade(base, 0.9);
+    out[`--color-${name}-ink`] = shade(base, -0.45);
+    out[`--color-${name}-on`] = readableOn(base);
+  }
+  out["--color-gl-blue"] = c.primary;
+  out["--color-gl-blue-dark"] = shade(c.primary, -0.3);
+  out["--color-gl-blue-soft"] = shade(c.primary, 0.9);
+  out["--color-gl-red"] = c.accent;
+  out["--color-gl-red-dark"] = shade(c.accent, -0.25);
+  out["--color-gl-red-soft"] = shade(c.accent, 0.92);
+  return out;
+}
+
+/** Selected weapon buttons as a soft tint with a colored outline (instead of a solid fill). */
+const SOFT_SELECTION =
+  ".weapon-chip.weapon-chip[aria-pressed=\"true\"]{background:color-mix(in srgb,var(--chip) 14%,white);color:color-mix(in srgb,var(--chip) 80%,black);box-shadow:inset 0 0 0 1px var(--chip)}";
+
 /** CSS that overrides the design tokens declared in globals.css. */
 export function paletteCss(p: Palette): string {
-  const c = p.colors;
-  const lines: string[] = [];
-  const weapon = (name: "shared" | "foil" | "epee" | "saber") => {
-    const base = c[name];
-    lines.push(`--color-${name}:${base}`, `--color-${name}-soft:${shade(base, 0.9)}`, `--color-${name}-ink:${shade(base, -0.45)}`, `--color-${name}-on:${readableOn(base)}`);
-  };
-  weapon("shared");
-  weapon("foil");
-  weapon("epee");
-  weapon("saber");
-  lines.push(
-    `--color-gl-blue:${c.primary}`,
-    `--color-gl-blue-dark:${shade(c.primary, -0.3)}`,
-    `--color-gl-blue-soft:${shade(c.primary, 0.9)}`,
-    `--color-gl-red:${c.accent}`,
-    `--color-gl-red-dark:${shade(c.accent, -0.25)}`,
-    `--color-gl-red-soft:${shade(c.accent, 0.92)}`,
-  );
-  return `:root:root{${lines.join(";")}}`;
+  const vars = Object.entries(paletteVars(p))
+    .map(([k, v]) => `${k}:${v}`)
+    .join(";");
+  return `:root:root{${vars}}${p.selection === "soft" ? SOFT_SELECTION : ""}`;
 }

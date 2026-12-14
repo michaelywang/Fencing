@@ -1,4 +1,5 @@
 import "server-only";
+import { inferPhaseKind } from "@/lib/phases";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, type Tx } from "@/server/db";
 import { clearBatches, eventRevisions, events, locations, logicalEvents, media, phases, seasons, templates, tracks, users } from "@/server/db/schema";
@@ -544,9 +545,11 @@ async function importTx(tx: Tx, actor: SessionUser, file: ImportFile, report: Im
     if (s.phases) {
       const bad = s.phases.filter((p) => p.endDate < p.startDate);
       for (const p of bad) report.errors.push(`Phase “${p.name}”: end date is before start date.`);
-      const next = s.phases.filter((p) => p.endDate >= p.startDate).map((p) => ({ name: p.name, startDate: p.startDate, endDate: p.endDate, focus: p.focus ?? "", color: p.color ?? "sky" }));
+      const next = s.phases
+        .filter((p) => p.endDate >= p.startDate)
+        .map((p) => ({ name: p.name, startDate: p.startDate, endDate: p.endDate, focus: p.focus ?? "", color: p.color ?? (p.kind === "break" || inferPhaseKind(p.name) === "break" ? "slate" : "sky"), kind: p.kind ?? inferPhaseKind(p.name) }));
       const cur = await tx.select().from(phases).where(and(eq(phases.trackId, track.id), isNull(phases.deletedAt)));
-      const k = (p: { name: string; startDate: string; endDate: string; focus: string; color: string }) => `${p.startDate}|${p.endDate}|${p.name}|${p.focus}|${p.color}`;
+      const k = (p: { name: string; startDate: string; endDate: string; focus: string; color: string; kind: string }) => `${p.startDate}|${p.endDate}|${p.name}|${p.focus}|${p.color}|${p.kind}`;
       if (canonicalJson(cur.map(k).sort()) === canonicalJson(next.map(k).sort())) report.counts.phases.unchanged += next.length;
       else {
         if (cur.length) await tx.update(phases).set({ deletedAt: sql`now()` }).where(inArray(phases.id, cur.map((p) => p.id)));
@@ -842,6 +845,7 @@ export async function exportAll(opts: { trackId?: string | null } = {}) {
       endDate: p.endDate,
       focus: p.focus,
       color: p.color,
+      kind: p.kind,
     }));
   const trackEvents = async (trackId: string) =>
     (await listTrackEvents(trackId, db)).map((e) => ({

@@ -2,35 +2,74 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "@/components/Logo";
 import { cx } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import { useCoach } from "./CoachContext";
 import { useTrackHref } from "./TrackBar";
 
-const LINKS = [
-  { href: "/coach/calendar", label: "Month" },
+interface NavLink {
+  href: string;
+  label: string;
+  hint?: string;
+}
+
+/** Everyday planning pages: always visible on iPad and desktop. */
+const PRIMARY: NavLink[] = [
   { href: "/coach/week", label: "Week" },
+  { href: "/coach/calendar", label: "Month" },
+  { href: "/coach/season", label: "Season" },
   { href: "/coach/drills", label: "Drills" },
   { href: "/coach/curriculum", label: "Themes" },
   { href: "/coach/competitions", label: "Meets" },
-  { href: "/coach/templates", label: "Templates" },
-  { href: "/coach/season", label: "Season" },
-  { href: "/coach/tracks", label: "Tracks" },
   { href: "/coach/publish", label: "Publish" },
-  { href: "/coach/backups", label: "Backups" },
-  { href: "/coach/import", label: "Import" },
-  { href: "/coach/trash", label: "Trash" },
 ];
+
+/** Occasional tools, grouped under “More”. */
+const MORE: NavLink[] = [
+  { href: "/coach/import", label: "Import a plan", hint: "Load a JSON season plan into a track" },
+  { href: "/coach/tracks", label: "Tracks", hint: "Compare alternative plans (A/B/C)" },
+  { href: "/coach/templates", label: "Templates", hint: "Reusable practice outlines" },
+  { href: "/coach/backups", label: "Published backups", hint: "Restore an earlier public schedule" },
+  { href: "/coach/trash", label: "Trash", hint: "Restore or permanently delete" },
+];
+const ADMIN: NavLink = { href: "/coach/admin", label: "Admin & colors", hint: "Accounts, team settings, appearance" };
+
+/** Closes a popup on an outside click or Escape. */
+function useDismiss(open: boolean, close: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, close]);
+  return ref;
+}
 
 export function CoachNav() {
   const { user } = useCoach();
   const pathname = usePathname();
   const router = useRouter();
   const [menu, setMenu] = useState(false);
+  const [more, setMore] = useState(false);
+  const menuRef = useDismiss(menu, () => setMenu(false));
+  const moreRef = useDismiss(more, () => setMore(false));
   const withTrack = useTrackHref();
-  const links = (user.role === "admin" ? [...LINKS, { href: "/coach/admin", label: "Admin" }] : LINKS).map((l) => ({ ...l, to: l.href === "/coach/admin" ? l.href : withTrack(l.href) }));
+  const to = (l: NavLink) => (l.href === ADMIN.href ? l.href : withTrack(l.href));
+  const extra = user.role === "admin" ? [...MORE, ADMIN] : MORE;
+  const active = (l: NavLink) => pathname.startsWith(l.href);
+  const moreActive = extra.find(active);
 
   async function signOut() {
     try {
@@ -42,35 +81,57 @@ export function CoachNav() {
     }
   }
 
+  const menuLink = (l: NavLink, onClick: () => void) => (
+    <Link key={l.href} role="menuitem" href={to(l)} onClick={onClick} className={cx("block px-3 py-2 text-sm hover:bg-slate-100", active(l) && "bg-slate-50 font-bold text-gl-blue")}>
+      {l.label}
+      {l.hint ? <span className="block text-xs font-normal text-slate-500">{l.hint}</span> : null}
+    </Link>
+  );
+
   return (
     <header className="no-print sticky top-0 z-40 border-b-4 border-gl-red bg-gl-blue text-white">
       <div className="on-dark mx-auto flex max-w-[1600px] items-center gap-3 px-3 py-1.5">
         <Link href={withTrack("/coach/calendar")} className="shrink-0 rounded-md">
           <Wordmark name="GL Fencing" sub="Coach planner" />
         </Link>
-        <nav aria-label="Coach" className="hidden flex-1 xl:block">
-          <ul className="flex flex-wrap gap-0.5">
-            {links.map((l) => (
+        <nav aria-label="Coach" className="hidden flex-1 lg:block">
+          <ul className="flex flex-wrap items-center gap-0.5">
+            {PRIMARY.map((l) => (
               <li key={l.href}>
                 <Link
-                  href={l.to}
-                  aria-current={pathname.startsWith(l.href) ? "page" : undefined}
-                  className={cx(
-                    "inline-flex h-9 items-center rounded-md px-2.5 text-sm font-semibold",
-                    pathname.startsWith(l.href) ? "bg-white text-gl-blue" : "text-white hover:bg-white/10",
-                  )}
+                  href={to(l)}
+                  aria-current={active(l) ? "page" : undefined}
+                  className={cx("inline-flex h-9 items-center rounded-md px-2.5 text-sm font-semibold", active(l) ? "bg-white text-gl-blue" : "text-white hover:bg-white/10")}
                 >
                   {l.label}
                 </Link>
               </li>
             ))}
+            <li className="relative">
+              <div ref={moreRef}>
+                <button
+                  type="button"
+                  aria-expanded={more}
+                  aria-haspopup="menu"
+                  onClick={() => setMore((v) => !v)}
+                  className={cx("inline-flex h-9 items-center gap-1 rounded-md px-2.5 text-sm font-semibold", moreActive ? "bg-white text-gl-blue" : "text-white hover:bg-white/10")}
+                >
+                  {moreActive ? moreActive.label : "More"} <span aria-hidden>▾</span>
+                </button>
+                {more ? (
+                  <div role="menu" className="absolute left-0 mt-1 w-72 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 text-slate-800 shadow-xl">
+                    {extra.map((l) => menuLink(l, () => setMore(false)))}
+                  </div>
+                ) : null}
+              </div>
+            </li>
           </ul>
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <Link href="/" target="_blank" className="hidden rounded-md px-2 py-1 text-sm font-semibold text-blue-100 underline hover:text-white sm:inline">
             Public site ↗
           </Link>
-          <div className="relative">
+          <div className="relative" ref={menuRef}>
             <button
               type="button"
               aria-expanded={menu}
@@ -78,18 +139,28 @@ export function CoachNav() {
               onClick={() => setMenu((v) => !v)}
               className="touch-target flex h-9 items-center gap-1 rounded-md bg-white/10 px-2.5 text-sm font-semibold hover:bg-white/20"
             >
-              <span className="hidden sm:inline">{user.name}</span>
-              <span className="sm:hidden">Menu</span>
+              <span className="hidden lg:inline">{user.name}</span>
+              <span className="lg:hidden">Menu</span>
               <span aria-hidden>▾</span>
             </button>
             {menu ? (
-              <div role="menu" className="absolute right-0 mt-1 w-56 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 text-slate-800 shadow-xl">
-                <div className="xl:hidden">
-                  {links.map((l) => (
-                    <Link key={l.href} role="menuitem" href={l.to} onClick={() => setMenu(false)} className={cx("block px-3 py-2 text-sm hover:bg-slate-100", pathname.startsWith(l.href) && "font-bold text-gl-blue")}>
-                      {l.label}
-                    </Link>
-                  ))}
+              <div role="menu" className="absolute right-0 mt-1 max-h-[80dvh] w-64 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 text-slate-800 shadow-xl">
+                <div className="lg:hidden">
+                  <div className="grid grid-cols-2 gap-1 p-2">
+                    {PRIMARY.map((l) => (
+                      <Link
+                        key={l.href}
+                        role="menuitem"
+                        href={to(l)}
+                        onClick={() => setMenu(false)}
+                        className={cx("rounded-md px-2 py-2 text-center text-sm font-semibold", active(l) ? "bg-gl-blue text-white" : "bg-slate-100 hover:bg-slate-200")}
+                      >
+                        {l.label}
+                      </Link>
+                    ))}
+                  </div>
+                  <hr className="my-1" />
+                  {extra.map((l) => menuLink(l, () => setMenu(false)))}
                   <hr className="my-1" />
                 </div>
                 <p className="px-3 py-1 text-xs text-slate-500">

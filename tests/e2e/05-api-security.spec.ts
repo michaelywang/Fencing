@@ -56,6 +56,8 @@ test("anonymous visitors cannot read coach data or change anything", async ({ ba
     ["GET", "/api/admin/export"],
     ["GET", "/api/admin/users"],
     ["POST", "/api/admin/invites", { email: "x@y.org", role: "admin" }],
+    ["PUT", "/api/admin/appearance", { preset: "classic" }],
+    ["GET", "/api/admin/settings"],
   ];
   for (const [method, path, data] of calls) {
     const res = await anon.fetch(path, { method, data: data as object | undefined });
@@ -70,6 +72,7 @@ test("coaches without the admin role cannot use admin endpoints", async ({ baseU
   expect((await coach.get("/api/admin/users")).status()).toBe(403);
   expect((await coach.post("/api/admin/invites", { data: { email: "evil@x.org", role: "admin" } })).status()).toBe(403);
   expect((await coach.post("/api/admin/demo", { data: { action: "remove" } })).status()).toBe(403);
+  expect((await coach.put("/api/admin/appearance", { data: { preset: "classic" } })).status()).toBe(403);
   // …but can edit content.
   expect((await coach.get(`/api/events?from=2026-12-01&to=2026-12-31&track=${trackId}`)).status()).toBe(200);
   // coaches may clear/restore (reversible) but never purge permanently or delete a backup
@@ -99,13 +102,24 @@ test("public pages and feeds expose only published, sanitized content", async ({
   expect(feedText).not.toContain(SECRET);
   expect(feedText).not.toMatch(/privateNotes|completedNotes|drillId/);
 
+  // calendar subscription feed: published events only, no private content
+  const ics = await anon.get("/api/public/calendar.ics");
+  const icsText = (await ics.text()).replace(/\r\n /g, "");
+  expect(ics.status()).toBe(200);
+  expect(ics.headers()["content-type"]).toContain("text/calendar");
+  expect(icsText).toContain("BEGIN:VCALENDAR");
+  expect(icsText).toContain("Security published");
+  expect(icsText).not.toContain("Security draft only");
+  expect(icsText).not.toContain(SECRET);
+  expect(icsText).toContain(`UID:${publicId}@gl-fencing`);
+
   expect((await anon.get(`/api/public/events/${draftPublicId}`)).status()).toBe(404);
   expect((await anon.get(`/e/${draftPublicId}`)).status()).toBe(404);
   expect((await anon.get(`/e/${draftId}`)).status()).toBe(404);
   expect((await anon.get(`/api/public/events/${publicId}`)).status()).toBe(200);
   expect((await anon.get("/e/00000000-0000-4000-8000-000000000000")).status()).toBe(404);
 
-  for (const path of ["/", "/week?d=2026-12-21", "/month?m=2026-12", `/e/${publicId}`, "/season"]) {
+  for (const path of ["/", "/week?d=2026-12-21", "/month?m=2026-12", `/e/${publicId}`, "/season", "/subscribe"]) {
     const res = await anon.get(path);
     const html = await res.text();
     expect(res.status(), path).toBe(200);

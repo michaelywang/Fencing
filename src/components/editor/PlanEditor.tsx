@@ -17,7 +17,7 @@ import { CheckboxField, NumberField, SelectField, TextArea, TextField, TimeField
 import { DrillPicker } from "./DrillPicker";
 import { DrillEssentials, DrillMoreDetails, LinksEditor } from "./DrillEssentials";
 import { ThemeDot } from "@/components/curriculum/ThemeDot";
-import { doseLabel } from "@/lib/drillText";
+import { DoseChip, DoseDetail } from "@/components/plan/Dose";
 
 type Update = (fn: (d: EventDoc) => EventDoc) => void;
 
@@ -352,8 +352,9 @@ function BlockRow({
           <span className={cx("block text-sm font-semibold leading-snug text-slate-900", logMode && b.done === false && "text-slate-500 line-through")}>
             <ThemeDot themeId={b.themeId} categoryId={b.categoryId} />
             {b.title || <span className="italic text-slate-400">Untitled — tap to edit</span>}
-            {doseLabel(b) ? <span className="ml-1.5 rounded bg-slate-800 px-1 py-px align-middle text-[10px] font-bold text-white">{doseLabel(b)}</span> : null}
+            <DoseChip b={b} className="ml-1.5 px-1 py-px text-[10px]" />
           </span>
+          <DoseDetail b={b} clamp className="font-normal text-slate-600" />
           <span className="flex flex-wrap gap-1">
             {flagged ? <span className="rounded bg-amber-100 px-1 text-[11px] font-semibold text-amber-900">⚠ Overlap</span> : null}
             {b.allowOverlap ? <span className="rounded bg-slate-200 px-1 text-[11px] font-semibold text-slate-700">Runs alongside</span> : null}

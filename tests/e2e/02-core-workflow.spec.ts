@@ -11,7 +11,7 @@ async function addBlock(page: Page, lane: "Shared" | "Foil" | "Épée" | "Saber"
   const panel = page.getByRole("complementary", { name: "Event details" });
   await panel.getByRole("button", { name: `+ ${lane} block` }).click();
   // The new block opens in edit mode (only one block editor is open at a time).
-  await panel.getByLabel("Title", { exact: true }).fill(title);
+  await panel.getByLabel("Drill", { exact: true }).fill(title);
   await panel.getByLabel("Minutes", { exact: true }).fill(String(minutes));
   await panel.getByRole("button", { name: "Close editor" }).click();
 }
@@ -70,7 +70,8 @@ test("students read it without an account and never see private notes", async ({
   await page.goto(`/e/${publicId}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Original theme");
   await expect(page.getByText("Meet at the Gold Gym doors.")).toBeVisible();
-  await expect(page.getByRole("link", { name: /Parry 4 – riposte/ }).first()).toBeVisible();
+  // Every drill is on the page itself (no expanding): its card heading sits in the foil squad panel.
+  await expect(page.getByRole("region", { name: "Foil squad" }).getByRole("heading", { name: "Parry 4 – riposte" })).toBeVisible();
   expect(await page.content()).not.toContain(SECRET);
   await expect(page.getByText("December practice posted")).toBeVisible(); // public change note
 

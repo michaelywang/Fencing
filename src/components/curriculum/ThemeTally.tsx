@@ -265,7 +265,6 @@ export function ThemeHeatmap({ matrix, today, initialWeapon = "all", weekHrefPre
   const max = Math.max(1, ...rows.flatMap((r) => r.counts));
   if (!matrix.weeks.length || !rows.length) return null;
   const currentIdx = matrix.weeks.findIndex((w, i) => w <= today && (matrix.weeks[i + 1] ?? "9999-12-31") > today);
-  let lastLane: ThemeWeapon | null = null;
   return (
     <section className="space-y-2 rounded-lg border border-slate-200 bg-white p-3" aria-label="Drills per theme, week by week" data-testid="theme-heatmap">
       <div className="flex flex-wrap items-center gap-2">
@@ -297,11 +296,10 @@ export function ThemeHeatmap({ matrix, today, initialWeapon = "all", weekHrefPre
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => {
+            {rows.map((r, i) => {
               const th = idx.theme(r.themeId);
               const color = th?.color ?? "#64748b";
-              const laneHeader = r.lane !== lastLane;
-              lastLane = r.lane;
+              const laneHeader = i === 0 || rows[i - 1].lane !== r.lane;
               return [
                 laneHeader ? (
                   <tr key={`lane-${r.lane}`}>

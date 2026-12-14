@@ -44,7 +44,13 @@ export function EventEditor({ initial, mode, onClose, onChange, onDeleted, onCre
   const { doc, record } = ed;
   const isPlan = PLAN_KINDS.includes(doc.kind);
   const [tab, setTab] = useState<Tab>(isPlan ? "plan" : "details");
-  const [dialog, setDialog] = useState<null | "publish" | "duplicate" | "template" | "cancel" | "delete" | "unpublish" | "discard" | "logistics">(null);
+  const [dialog, setDialog] = useState<null | "publish" | "duplicate" | "template" | "cancel" | "delete" | "unpublish" | "discard" | "logistics">(request ? request.dialog : null);
+  // A dialog requested from outside (e.g. the week card's "Cancel practice…"): open it when the request changes.
+  const [seenRequest, setSeenRequest] = useState(request);
+  if (request !== seenRequest) {
+    setSeenRequest(request);
+    if (request) setDialog(request.dialog);
+  }
   const [liveConflict, setLiveConflict] = useState<null | { retry: (res: "overwrite" | "take-live") => void; message: string }>(null);
   const [historyTick, setHistoryTick] = useState(0);
   const tq = `track=${record.trackId}`;
@@ -53,10 +59,6 @@ export function EventEditor({ initial, mode, onClose, onChange, onDeleted, onCre
   const timeline = useMemo(() => (isPlan && doc.blocks.length ? analyzePractice(doc.blocks, doc.targetMinutes) : null), [isPlan, doc.blocks, doc.targetMinutes]);
   const warnings = timeline ? summarizeIssues(timeline) : [];
   const publication = record.publication;
-
-  useEffect(() => {
-    if (request) setDialog(request.dialog);
-  }, [request]);
 
   // Keyboard: Ctrl/Cmd+S saves immediately.
   useEffect(() => {

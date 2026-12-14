@@ -167,6 +167,8 @@ export const importSeasonSchema = z.object({
         endDate: isoDate,
         focus: rich(4000).optional(),
         color: z.enum(PHASE_COLORS).optional(),
+        /** "break" (winter recess, holidays, closures: shown on calendars) or legacy "focus" (hidden). Default: guessed from the name. */
+        kind: z.enum(["break", "focus"]).optional(),
       }),
     )
     .max(30)

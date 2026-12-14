@@ -37,8 +37,11 @@ export default async function PublicLayout({ children }: { children: React.React
             {meta.lastUpdatedAt ? <>Last updated {formatTimestamp(meta.lastUpdatedAt, meta.timezone)}</> : "Not updated yet"}
             {meta.lastNote ? <> · “{meta.lastNote}”</> : null}
           </p>
-          <p className="flex items-center gap-3">
+          <p className="flex flex-wrap items-center gap-3">
             <span>{meta.teamName} · read-only team calendar</span>
+            <Link href="/subscribe" className="font-semibold text-gl-blue underline">
+              📅 Add to your calendar
+            </Link>
             <Link href="/login" className="font-semibold text-gl-blue underline">
               Coach sign-in
             </Link>

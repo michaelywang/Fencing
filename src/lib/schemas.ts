@@ -31,7 +31,6 @@ export const diagramText = (max = 6000) =>
       s
         .replace(/\r\n?/g, "\n")
         .replace(/\t/g, "  ")
-        // eslint-disable-next-line no-control-regex
         .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
         .replace(/[ ]+$/gm, "")
         .replace(/^\n+|\n+$/g, "")

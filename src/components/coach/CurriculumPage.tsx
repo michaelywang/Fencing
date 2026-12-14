@@ -239,9 +239,10 @@ function CategoryChip({ theme, category: c, count }: { theme: CurriculumTheme; c
 }
 
 function ThemeForm({ lane, theme, onDone }: { lane: ThemeWeapon; theme?: CurriculumTheme; onDone: () => void }) {
+  const { curriculum } = useCurriculum();
   const [name, setName] = useState(theme?.name ?? "");
   const [description, setDescription] = useState(theme?.description ?? "");
-  const [color, setColor] = useState(theme?.color ?? SUGGESTED_COLORS[Math.floor(Math.random() * SUGGESTED_COLORS.length)]);
+  const [color, setColor] = useState(theme?.color ?? SUGGESTED_COLORS[curriculum.themes.filter((t) => t.weapon === lane).length % SUGGESTED_COLORS.length]);
   const [weapon, setWeapon] = useState<ThemeWeapon>(theme?.weapon ?? lane);
   const { busy, run } = useSave();
   async function save() {
