@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScheduleTabs } from "@/components/hub/ScheduleTabs";
 import { cookies } from "next/headers";
 import { SeasonOverview } from "@/components/calendar/SeasonOverview";
 import { SeasonProgress, ThemeHeatmap } from "@/components/curriculum/ThemeTally";
@@ -25,7 +26,8 @@ export default async function PublicSeasonPage() {
   const weapon = parseWeaponFilter((await cookies()).get(WEAPON_PREF_COOKIE)?.value);
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-bold text-slate-900">Season overview</h1>
+      <ScheduleTabs active="season" />
+      <h1 className="font-display text-3xl font-bold leading-none text-gl-blue">Season overview</h1>
       {seasons.length === 0 ? (
         <p className="text-sm text-slate-600">
           The season outline hasn&apos;t been posted yet. See the <Link href="/month" className="underline">month calendar</Link>.

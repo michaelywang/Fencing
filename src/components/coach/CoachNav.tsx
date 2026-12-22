@@ -7,7 +7,7 @@ import { Wordmark } from "@/components/Logo";
 import { cx } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import { useCoach } from "./CoachContext";
-import { useTrackHref } from "./TrackBar";
+import { TRACKLESS, useTrackHref } from "./TrackBar";
 
 interface NavLink {
   href: string;
@@ -24,6 +24,14 @@ const PRIMARY: NavLink[] = [
   { href: "/coach/curriculum", label: "Themes" },
   { href: "/coach/competitions", label: "Meets" },
   { href: "/coach/publish", label: "Publish" },
+  { href: "/coach/posts", label: "Posts" },
+];
+
+/** Public pages that aren't part of a planning track. */
+const HUB: NavLink[] = [
+  { href: "/coach/pages", label: "Pages", hint: "Team Guide, Team Life, Learn Fencing, Resources" },
+  { href: "/coach/roster", label: "Roster", hint: "Fencers by squad" },
+  { href: "/coach/results", label: "Results", hint: "Enter team scores" },
 ];
 
 /** Occasional tools, grouped under “More”. */
@@ -66,10 +74,10 @@ export function CoachNav() {
   const menuRef = useDismiss(menu, () => setMenu(false));
   const moreRef = useDismiss(more, () => setMore(false));
   const withTrack = useTrackHref();
-  const to = (l: NavLink) => (l.href === ADMIN.href ? l.href : withTrack(l.href));
+  const to = (l: NavLink) => (l.href === ADMIN.href || TRACKLESS.some((p) => l.href.startsWith(p)) ? l.href : withTrack(l.href));
   const extra = user.role === "admin" ? [...MORE, ADMIN] : MORE;
   const active = (l: NavLink) => pathname.startsWith(l.href);
-  const moreActive = extra.find(active);
+  const moreActive = [...HUB, ...extra].find(active);
 
   async function signOut() {
     try {
@@ -86,6 +94,19 @@ export function CoachNav() {
       {l.label}
       {l.hint ? <span className="block text-xs font-normal text-slate-500">{l.hint}</span> : null}
     </Link>
+  );
+
+  const moreItems = (onClick: () => void) => (
+    <>
+      <div role="group" aria-label="Team hub">
+        <p aria-hidden className="px-3 pb-0.5 pt-1.5 text-xs font-bold text-slate-600">
+          Team hub
+        </p>
+        {HUB.map((l) => menuLink(l, onClick))}
+      </div>
+      <hr className="my-1 border-slate-200" />
+      {extra.map((l) => menuLink(l, onClick))}
+    </>
   );
 
   return (
@@ -119,8 +140,8 @@ export function CoachNav() {
                   {moreActive ? moreActive.label : "More"} <span aria-hidden>▾</span>
                 </button>
                 {more ? (
-                  <div role="menu" className="absolute left-0 mt-1 w-72 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 text-slate-800 shadow-xl">
-                    {extra.map((l) => menuLink(l, () => setMore(false)))}
+                  <div role="menu" className="absolute left-0 mt-1 max-h-[80dvh] w-72 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 text-slate-800 shadow-xl">
+                    {moreItems(() => setMore(false))}
                   </div>
                 ) : null}
               </div>
@@ -159,9 +180,9 @@ export function CoachNav() {
                       </Link>
                     ))}
                   </div>
-                  <hr className="my-1" />
-                  {extra.map((l) => menuLink(l, () => setMenu(false)))}
-                  <hr className="my-1" />
+                  <hr className="my-1 border-slate-200" />
+                  {moreItems(() => setMenu(false))}
+                  <hr className="my-1 border-slate-200" />
                 </div>
                 <p className="px-3 py-1 text-xs text-slate-500">
                   Signed in as {user.email} ({user.role})

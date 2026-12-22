@@ -8,6 +8,7 @@ import type { Block, EventDoc } from "./schemas";
 import type { Confirmation, EventKind, EventStatus, PublicationState } from "./constants";
 import type { Weapon } from "./weapons";
 import { weaponSummaries } from "./practice";
+import { isCompetition, normalCase, publicTitle } from "./meets";
 
 /** What is live for this event's LOGICAL identity, from this track's point of view (coach-only). */
 export interface LiveInfo {
@@ -92,8 +93,13 @@ export interface ViewEvent {
   version?: number;
 }
 
+/**
+ * Public display model. Official all-capitals titles are shown in normal
+ * capitalization, and intensity (a coaching measure) is left off competitions.
+ * The stored event is not changed.
+ */
 export function fromPublic(p: PublicEvent): ViewEvent {
-  return { ...p, isDemo: p.title.startsWith("DEMO") };
+  return { ...p, title: publicTitle(p), theme: normalCase(p.theme), intensity: isCompetition(p) ? null : p.intensity, isDemo: p.title.startsWith("DEMO") };
 }
 
 export function fromDoc(id: string, doc: EventDoc, locations: readonly LocationLite[], extra: Partial<ViewEvent> = {}): ViewEvent {

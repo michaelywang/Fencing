@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScheduleTabs } from "@/components/hub/ScheduleTabs";
 import { cookies } from "next/headers";
 import { PublicMonth } from "@/components/public/PublicMonth";
 import { ThemeTally } from "@/components/curriculum/ThemeTally";
@@ -34,8 +35,9 @@ export default async function PublicMonthPage({ searchParams }: { searchParams: 
 
   return (
     <div className="space-y-3">
+      <ScheduleTabs active="month" />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-900">{formatMonthYear(year, month)}</h1>
+        <h1 className="font-display text-3xl font-bold leading-none text-gl-blue">{formatMonthYear(year, month)}</h1>
         <nav className="flex gap-2" aria-label="Change month">
           <Link className={buttonClass("secondary", "sm")} href={`/month?m=${monthKey(prev.year, prev.month)}`}>
             ‹ Previous

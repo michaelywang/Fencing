@@ -38,6 +38,11 @@
   --color-shared-ink: #292f36;
 }
 
+/* Display face for public headings (see app/layout.tsx). */
+@theme inline {
+  --font-display: var(--font-barlow), "Arial Narrow", "Roboto Condensed", ui-sans-serif, sans-serif;
+}
+
 :root {
   color-scheme: light;
   --focus-ring: #1d4ed8;
@@ -157,6 +162,16 @@ details > summary::-webkit-details-marker {
 /* Subtle claymore watermark used in the header. */
 .claymore-mark {
   opacity: 0.9;
+}
+
+/* Anchored sections stop a little below the top edge. */
+[id] {
+  scroll-margin-top: 1rem;
+}
+
+/* Diagonal stripe used on public headers: school scarlet over navy. */
+.hub-stripe {
+  background-image: linear-gradient(115deg, transparent 0 62%, rgb(255 255 255 / 0.05) 62% 70%, transparent 70% 74%, rgb(255 255 255 / 0.05) 74% 100%);
 }
 
 @media print {

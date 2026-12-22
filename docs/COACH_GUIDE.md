@@ -12,9 +12,45 @@ Everything happens in the browser and saves to the shared online database, so th
 
 The bar under the menu always shows both: **Editing Track B** (amber) and, separately, when the *public schedule* last changed.
 
-The menu keeps the everyday pages in view — **Week · Month · Season · Drills · Themes · Meets · Publish** — and puts the occasional tools under **More** (*Import a plan*, *Tracks*, *Templates*, *Published backups*, *Trash*, and for administrators *Admin & colors*). On a phone everything is under **Menu**.
+The menu keeps the everyday pages in view — **Week · Month · Season · Drills · Themes · Meets · Publish · Posts** — and puts the rest under **More** (the *Team hub* pages *Pages*, *Roster* and *Results*, then *Import a plan*, *Tracks*, *Templates*, *Published backups*, *Trash*, and for administrators *Admin & colors*). On a phone everything is under **Menu**.
 
 What changed in December 2026 (themes, official schedule sync, cancel-and-move, the new practice page, colors, calendar subscriptions…) is summarized in [CHANGES.md](CHANGES.md).
+
+## Team Hub: what families see
+
+These four pages aren't part of a planning track. What you save there shows on the public site at once.
+
+### Post an update (*Posts*)
+
+1. **New post**. Fill in the title, the message and who it is **From**. That is enough.
+2. **Preview**, then **Publish**.
+3. **Copy message** and paste it into Google Classroom or an email. The button stays on every published post in the list.
+
+Optional: **Families need to respond** (a button to your Google Form and a respond-by date), **Urgent** (a banner on every page until the time you set), and under *More options* the section (Team news or Team Life), a linked event, up to four links, and how long it stays on Home (14 days, or the linked event's date).
+
+- Bus and start times changed by Athletics, or with a *Quick logistics update*, already appear under *What's new*. Don't post them again.
+- When a poll is over, **Edit** the post and add the **Outcome**. It leaves *Needs a response*.
+- **Hide** removes a post everywhere at once. **Publish again** brings it back.
+- Please don't put a student's private details in a post. The site is open to anyone with the link.
+
+### Upload the roster (*More → Roster*)
+
+1. **Upload or paste a list** with the columns `name, year, weapon, team`. Other columns are ignored and never stored. Year may be blank; for two weapons write `foil/epee`.
+2. Look over the preview. Rows marked *Problem* aren't saved.
+3. Choose *Add and update* or *Replace this season's roster*, then save.
+4. Check it with *Preview*, then press **Publish roster**. Until then only coaches can see it. **Unpublish** takes it down.
+
+### Enter a result (*More → Results*)
+
+Past meets without a score are at the top. Enter the GL and opponent scores for each team, and the bouts won in each weapon if you have them. The page warns when the numbers don't add up to 27, but still saves. For a tournament, enter the place and the number of teams. Team results only: please don't name fencers in the note.
+
+### Edit a page (*More → Pages*)
+
+Pick Team Guide, Team Life, Learn Fencing, Resources or Home quick links. Edit a section, move it with the arrows, publish or unpublish it. **To finish** lists sections that aren't published yet with the note about what they need. A quick link shows on Home once it has an address.
+
+### Needs attention (*Meets*)
+
+Upcoming published meets with no report or return time, no address, a bus that leaves after the start, or an announcement that names a different time. **Fix** opens the meet. Publish it to clear the item.
 
 ## The views
 
@@ -227,6 +263,8 @@ Copies are new **drafts** in the same track. (Duplicating a whole *track* is dif
 *Admin & colors*: coaches (invite, reset link, role, disable), team settings, locations, demo season, **site colors**, the official schedule settings (on *Meets*), and the **planning export** (*Import* page: one track, or every season and track). Only administrators can permanently delete from Trash or delete a saved backup.
 
 ## For students and families
+
+Home shows what is next, what needs a response and what is new. *Schedule* has the list, week, month and season. A meet page has the report, bus, start and return times, and **Print meet sheet**. The full practice plan is on the practice's own page. New families can start with *Learn Fencing → Your first meet*.
 
 - The public link shows **Today**, **Week**, **Month** and **Season**. Each practice page has a timeline bar, color-coded drill cards (sets × reps, one-liner, steps, cues, drawings and pictures — no clicking to expand) and side-by-side weapon squad panels; *My weapon* shows only one squad.
 - **📅 Add to your calendar** (bottom of every page) subscribes a phone calendar to the published schedule — everything, or meets only. Times, bus changes and cancellations update on their own.

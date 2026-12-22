@@ -16,7 +16,7 @@ const KIND_STYLE: Record<EventKind, { cls: string; glyph: string; short: string 
   tournament: { cls: "bg-gl-red text-white", glyph: "★", short: "Tournament" },
   recovery: { cls: "bg-teal-50 text-teal-800", glyph: "↺", short: "Recovery" },
   holiday: { cls: "bg-slate-200 text-slate-700", glyph: "○", short: "Holiday" },
-  other: { cls: "bg-slate-100 text-slate-700", glyph: "•", short: "Other" },
+  other: { cls: "bg-violet-100 text-violet-900", glyph: "✦", short: "Team event" },
 };
 
 export const KIND_BORDER: Record<EventKind, string> = {
@@ -25,7 +25,7 @@ export const KIND_BORDER: Record<EventKind, string> = {
   tournament: "border-l-gl-red",
   recovery: "border-l-teal-600",
   holiday: "border-l-slate-400",
-  other: "border-l-slate-400",
+  other: "border-l-violet-600",
 };
 
 export function EventTypeBadge({ kind, compact }: { kind: EventKind; compact?: boolean }) {

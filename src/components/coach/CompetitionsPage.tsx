@@ -6,7 +6,7 @@ import { useState } from "react";
 import { api, ApiError } from "@/lib/api-client";
 import type { SyncRunSummary, SyncItemReport } from "@/lib/competitionTypes";
 import { formatClock, formatDateMedium, formatTimestamp } from "@/lib/dates";
-import { Button, Card, Notice, cx, inputClass } from "@/components/ui";
+import { Button, Card, Notice, buttonClass, cx, inputClass } from "@/components/ui";
 import { useCoach, useToast } from "./CoachContext";
 
 interface Comp {
@@ -24,6 +24,15 @@ interface Comp {
   teams: string;
   venue: string;
   official: { url: string; busDepart: string | null; startTime: string | null; missingSince: string | null } | null;
+}
+
+export interface AttentionItem {
+  logicalId: string;
+  title: string;
+  date: string;
+  issues: string[];
+  /** The copy to edit in the selected track; null when this track doesn't have the meet. */
+  editId: string | null;
 }
 
 interface Status {
@@ -79,6 +88,7 @@ export function CompetitionsPage({
   lastSummary,
   lastSummaryAt,
   competitions,
+  attention,
 }: {
   trackId: string;
   trackName: string;
@@ -87,6 +97,7 @@ export function CompetitionsPage({
   lastSummary: SyncRunSummary | null;
   lastSummaryAt: string | null;
   competitions: Comp[];
+  attention: AttentionItem[];
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -144,6 +155,39 @@ export function CompetitionsPage({
           {busy === "run" ? "Checking…" : "Check official schedule now"}
         </Button>
       </div>
+      {attention.length ? (
+        <section aria-labelledby="attention-heading" className="rounded-lg border border-amber-300 bg-amber-50" data-testid="needs-attention">
+          <div className="px-4 py-3">
+            <h2 id="attention-heading" className="text-base font-bold text-amber-950">
+              Needs attention ({attention.length})
+            </h2>
+            <p className="text-sm text-amber-950">What families see now for upcoming published meets. Fix each one, then publish it.</p>
+          </div>
+          <ul className="divide-y divide-amber-200 border-t border-amber-200 bg-white">
+            {attention.map((a) => (
+              <li key={a.logicalId} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3 text-sm">
+                <div className="min-w-0 flex-1 basis-56">
+                  <p className="font-bold text-slate-900">
+                    {a.title}, {formatDateMedium(a.date)}
+                  </p>
+                  <ul className="ml-4 list-disc text-slate-800">
+                    {a.issues.map((i) => (
+                      <li key={i}>{i}</li>
+                    ))}
+                  </ul>
+                </div>
+                {a.editId ? (
+                  <Link href={`/coach/e/${a.editId}?track=${trackId}`} aria-label={`Fix ${a.title}`} className={buttonClass("secondary", "sm")}>
+                    Fix
+                  </Link>
+                ) : (
+                  <span className="text-slate-600">Not in {trackName}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <p className="text-sm text-slate-600">
         Meets and tournaments are compared with the athletic department&apos;s schedule — date, start time, venue, Boys/Girls, cancellations and the{" "}
         <strong>bus departure time</strong> from each event&apos;s “Game Info”. This runs automatically once a day; changes reach every planning track and, for published

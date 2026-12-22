@@ -174,7 +174,7 @@ export function ImportPage() {
                 <select className={cx(inputClass, "w-auto")} value={icsKind} onChange={(e) => setIcsKind(e.target.value as typeof icsKind)}>
                   <option value="meet">Meet</option>
                   <option value="tournament">Tournament</option>
-                  <option value="other">Other</option>
+                  <option value="other">Team event</option>
                 </select>
               </label>
               <CheckboxField label="Mark as tentative" checked={icsTentative} onChange={setIcsTentative} />

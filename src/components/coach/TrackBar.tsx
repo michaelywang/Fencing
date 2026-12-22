@@ -34,7 +34,9 @@ export function useTrackHref() {
   };
 }
 
-const HIDDEN_ON = ["/coach/account", "/coach/admin"];
+/** Team hub pages aren't tied to a planning track. */
+export const TRACKLESS = ["/coach/posts", "/coach/pages", "/coach/roster", "/coach/results"];
+const HIDDEN_ON = ["/coach/account", "/coach/admin", ...TRACKLESS];
 
 /**
  * Persistent indicator + switcher: "Editing Track B" is shown separately from

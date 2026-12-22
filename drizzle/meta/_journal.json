@@ -29,6 +29,20 @@
       "when": 1797214740672,
       "tag": "0003_curriculum",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797964246733,
+      "tag": "0004_team_hub",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797964247294,
+      "tag": "0005_team_hub_content",
+      "breakpoints": true
     }
   ]
 }

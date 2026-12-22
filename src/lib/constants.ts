@@ -9,7 +9,8 @@ export const EVENT_KIND_LABEL: Record<EventKind, string> = {
   tournament: "Tournament",
   recovery: "Recovery day",
   holiday: "Holiday / no practice",
-  other: "Other",
+  /** Stored as "other"; families see it as a team event (potluck, Media Day, Senior Night, banquet). */
+  other: "Team event",
 };
 
 /** Kinds that normally carry a timed practice plan (blocks). */

@@ -21,12 +21,15 @@ No paid or commercially licensed component is used. Calendar views are purpose-b
 ```
 src/
   app/                     Next.js routes
-    (public)/              public read-only site: /, /week, /month, /e/[id], /season, /subscribe
+    (public)/              public read-only site: /, /news, /schedule, /roster, /results, /learn, /guide, /life, /week, /month, /e/[id], /season, /subscribe
     coach/                 coach workspace (requires sign-in)
     api/                   JSON API (coach + admin + public feed + health)
     login, setup, invite/[token], reset/[token], forgot, recover
   components/              UI (calendar, plan views, editor, coach pages)
+  components/hub, components/diagrams   Team Hub cards; every drawing is original SVG in code
   lib/                     pure, framework-free domain code (shared by server and browser)
+    hub/                   Team Hub rules: posts, results, roster upload, page sections, links, schedule-change news
+    meets.ts               public meet titles and times, "Needs attention" checks
     timeline.ts            per-weapon timing analysis
     sequencing.ts          auto start times for imports / "Pack timings"
     schedule.ts            "practice at a glance" grid builder
@@ -52,6 +55,22 @@ tests/unit, tests/integration, tests/e2e
 ```
 
 Route handlers are thin: they authenticate, parse the request, and call a service function. All rules live in the services, which are tested directly against PostgreSQL.
+
+## Team Hub
+
+| Table | Holds | Notes |
+| --- | --- | --- |
+| `posts` | Coach posts: from, section, linked event, links, response, outcome, urgent end, Home end date, status | `event_id` points at `logical_events.id`, the permanent public ID, so a post follows its event when it moves |
+| `event_results` | One row per event and team: score, bouts by weapon, or place and field size | Keyed by `logical_events.id` + team, **outside** the event document. Republishing from any track can't change it |
+| `roster_seasons`, `roster_fencers` | The roster of a season and whether it is published | Name, class year, weapons, team. Nothing else |
+| `page_sections` | Editable sections of Team Guide, Team Life, Learn Fencing, Resources and Home's quick links | `coach_note` is private. Starter text comes from migration `0005`, then coaches own it |
+
+- **Public reads** go through `services/publicHub.ts` only: explicit field lists, published rows only. Coach reads and writes live in `services/{posts,results,roster,pages}.ts` behind `apiRoute("coach", …)`.
+- **Dates decide where a post shows** (`lib/hub/posts.ts`, New Jersey time). Nothing runs on a timer: leaving Home, "Needs a response" and the urgent banner are worked out on each request.
+- **What's new** joins posts with the `notice` that published events already carry, so a changed bus time is never typed twice.
+- **Roster privacy:** names never go to the calendar feed, public JSON or the audit log (counts only). Database errors quote the values they were given, so `rosterTx` replaces them before anything can log them.
+- **Links** are pages of this site or pass `safeUrl` (`lib/hub/links.ts`). **Videos** load from `www.youtube-nocookie.com` only after a tap; it is the only address in `frame-src` (`proxy.ts`).
+- **Ready for later:** the *From* group on posts is where sign-ins for captains or the Parents Committee would attach, and the initials tile on roster cards is where a photo would go.
 
 ## Practice scheduling model
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScheduleTabs } from "@/components/hub/ScheduleTabs";
 import { cookies } from "next/headers";
 import { WeekView } from "@/components/calendar/WeekView";
 import { ThemeTally } from "@/components/curriculum/ThemeTally";
@@ -29,8 +30,9 @@ export default async function PublicWeekPage({ searchParams }: { searchParams: P
 
   return (
     <div className="space-y-3">
+      <ScheduleTabs active="week" />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-900">Week of {formatWeekRange(weekStart)}</h1>
+        <h1 className="font-display text-3xl font-bold leading-none text-gl-blue">Week of {formatWeekRange(weekStart)}</h1>
         <nav className="flex gap-2" aria-label="Change week">
           <Link className={buttonClass("secondary", "sm")} href={`/week?d=${addDays(weekStart, -7)}`}>
             ‹ Previous

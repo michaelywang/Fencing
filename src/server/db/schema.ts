@@ -29,6 +29,8 @@ import type { PublicEvent } from "@/lib/projection";
 import type { BackupEventEntry, BackupMeta, BackupPhase, BackupSeasonDisplay, LiveScope } from "@/lib/liveTypes";
 import type { AppearanceSettings } from "@/lib/appearance";
 import type { SyncRunSummary, SyncSourceEvent } from "@/lib/competitionTypes";
+import type { HubLink } from "@/lib/hub/links";
+import type { DiagramKey, HubVideo } from "@/lib/hub/pages";
 
 /** Raw bytes (images). */
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -675,3 +677,126 @@ export const competitionSyncItems = pgTable("competition_sync_items", {
   /** Published automatically when first found (never re-published after a coach unpublishes it). */
   autoPublished: boolean("auto_published").notNull().default(false),
 });
+
+// ---------------------------------------------------------------------------
+// Team hub: posts, results, roster and editable pages. None of these belong to
+// a planning track. Public pages read them only through services/publicHub.ts.
+// ---------------------------------------------------------------------------
+
+/** Updates from the team that aren't calendar events. Only status "published" is ever public. */
+export const posts = pgTable(
+  "posts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    title: text("title").notNull(),
+    message: text("message").notNull(),
+    fromGroup: text("from_group", { enum: ["coaches", "captains", "athletics", "parents"] }).notNull(),
+    section: text("section", { enum: ["news", "life"] }).notNull().default("news"),
+    /** Linked event, by its permanent public id. */
+    eventId: uuid("event_id").references(() => logicalEvents.id, { onDelete: "set null" }),
+    links: jsonb("links").$type<HubLink[]>().notNull().default([]),
+    /** Button that opens an outside form; the site itself collects nothing. */
+    responseKind: text("response_kind", { enum: ["rsvp", "volunteer", "vote", "suggest", "order", "ask", "form"] }),
+    responseUrl: text("response_url"),
+    respondBy: date("respond_by", { mode: "string" }),
+    outcome: text("outcome").notNull().default(""),
+    urgentUntil: ts("urgent_until"),
+    /** Last day on Home; null = automatic (see homeUntilDate in lib/hub/posts.ts). */
+    homeUntil: date("home_until", { mode: "string" }),
+    status: text("status", { enum: ["draft", "published", "hidden"] }).notNull().default("draft"),
+    /** First time it was published (kept when it is hidden and shown again). */
+    publishedAt: ts("published_at"),
+    publishedBy: uuid("published_by").references(() => users.id, { onDelete: "set null" }),
+    /** Last edit after publishing ("Updated …" on public pages). */
+    editedAt: ts("edited_at"),
+    version: integer("version").notNull().default(1),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("posts_status_published_idx").on(t.status, t.publishedAt), index("posts_event_idx").on(t.eventId)],
+);
+
+/**
+ * Team results: facts, keyed by the event's permanent id and the team, outside
+ * the event document so planning tracks and republishing never touch them.
+ */
+export const eventResults = pgTable(
+  "event_results",
+  {
+    logicalId: uuid("logical_id")
+      .notNull()
+      .references(() => logicalEvents.id, { onDelete: "cascade" }),
+    team: text("team", { enum: ["girls", "boys"] }).notNull(),
+    glScore: smallint("gl_score"),
+    oppScore: smallint("opp_score"),
+    saber: smallint("saber"),
+    foil: smallint("foil"),
+    epee: smallint("epee"),
+    place: smallint("place"),
+    fieldSize: smallint("field_size"),
+    note: text("note").notNull().default(""),
+    links: jsonb("links").$type<HubLink[]>().notNull().default([]),
+    version: integer("version").notNull().default(1),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.logicalId, t.team] }), check("event_results_has_outcome", sql`(${t.glScore} IS NOT NULL AND ${t.oppScore} IS NOT NULL) OR ${t.place} IS NOT NULL`)],
+);
+
+/** One row per season that has a roster: whether it is public, and a version for the whole list. */
+export const rosterSeasons = pgTable("roster_seasons", {
+  seasonId: uuid("season_id")
+    .primaryKey()
+    .references(() => seasons.id, { onDelete: "cascade" }),
+  /** null = private (coaches only). */
+  publishedAt: ts("published_at"),
+  /** +1 on every change to the list or its visibility. */
+  version: integer("version").notNull().default(1),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: updatedAt(),
+});
+
+/** Name, class year, weapon(s) and team. Deliberately nothing else about a student. */
+export const rosterFencers = pgTable(
+  "roster_fencers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    seasonId: uuid("season_id")
+      .notNull()
+      .references(() => seasons.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    classYear: text("class_year", { enum: ["freshman", "sophomore", "junior", "senior"] }),
+    weapons: text("weapons").array().notNull(),
+    team: text("team", { enum: ["girls", "boys"] }).notNull(),
+    version: integer("version").notNull().default(1),
+  },
+  (t) => [index("roster_fencers_season_idx").on(t.seasonId)],
+);
+
+/** Coach-editable sections of Learn Fencing, Team Guide, Team Life, Resources and Home's quick links. */
+export const pageSections = pgTable(
+  "page_sections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    page: text("page", { enum: ["guide", "life", "learn", "resources", "home"] }).notNull(),
+    /** Stable address of the section on its page. */
+    key: text("key").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull().default(""),
+    links: jsonb("links").$type<HubLink[]>().notNull().default([]),
+    videos: jsonb("videos").$type<HubVideo[]>().notNull().default([]),
+    diagrams: jsonb("diagrams").$type<DiagramKey[]>().notNull().default([]),
+    sortOrder: integer("sort_order").notNull().default(0),
+    published: boolean("published").notNull().default(false),
+    /** Private note to coaches; never selected by public routes. */
+    coachNote: text("coach_note").notNull().default(""),
+    version: integer("version").notNull().default(1),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("page_sections_page_key").on(t.page, t.key)],
+);

@@ -1,9 +1,10 @@
-# GL Fencing — season, week & practice planner
+# GL Fencing Team Hub
 
-A web app for planning and sharing the **Governor Livingston High School fencing** season (foil, épée, saber).
+The one place for **Governor Livingston High School fencing** families and fencers: what is next, news, schedule, results, roster, a guide to the team and to the sport. Behind it is the coaches' season, week and practice planner (foil, épée, saber).
 
 - **Coaches** sign in with their own email and password to plan the season, build timed practices with parallel foil/épée/saber plans, keep a drill library, and publish.
-- **Students and families** use one permanent link, with no account and no cost, to see today's or the next practice, their weapon's plan, the week, the month and the season, on any phone, tablet or laptop.
+- **Coaches** also post updates, enter team results, keep the roster and edit the Team Guide, Team Life and Learn Fencing pages, from a phone if they like.
+- **Students and families** use one permanent link, with no account and no cost, on any phone, tablet or laptop. The site collects nothing from them: sign-ups and polls link out to forms.
 
 All content lives in a shared online PostgreSQL database. Routine changes (practices, meets, drills, publishing) never require code changes, exports, redeploys or reposting the link.
 
@@ -13,6 +14,7 @@ All content lives in a shared online PostgreSQL database. Routine changes (pract
 
 | Area | Highlights |
 | --- | --- |
+| Team hub | Home (next event, what needs a response, what's new), News, Schedule list with filters, meet pages with the four times families need and a print sheet, Results with season records, Roster by squad (private until published), Learn Fencing with drawings, Team Guide, Team Life, Resources |
 | Month & season | Month calendar with prev/next/Today, compact cards (time, theme, intensity, per-weapon summaries, draft/published status for coaches), confirmed vs. tentative, cancellations, break bands, drag-and-drop moves with Undo, filters kept in the URL, side-panel editing. Season overview with weekly load, competitions, **theme progress, levels and a weekly theme heat map** |
 | Weekly planning | Days as columns and Shared/Foil/Épée/Saber as rows, drills colored by theme, per-weapon minute checks, coach assignments, **Cancel practice… and move the plans forward** (anchor days, choose which plan drops), Publish week, Duplicate week, *this week by theme* |
 | Daily practice | Student page with a timeline bar, color-coded activity cards (sets × reps, one-liner, steps, cues, text drawings and pictures, nothing to expand), side-by-side weapon squad panels, weapon filter, YouTube thumbnails and links. Past practices open in log mode (done / skipped, completed notes) |
@@ -35,10 +37,12 @@ All content lives in a shared online PostgreSQL database. Routine changes (pract
 | Who | URL | What |
 | --- | --- | --- |
 | Public | `/` | **Post this one in Google Classroom.** Today / next up, the next 7 days, the weapon picker |
+| Public | `/`, `/news`, `/news/<id>`, `/schedule`, `/roster`, `/results`, `/learn`, `/learn/<topic>`, `/guide`, `/life` | Team Hub pages |
 | Public | `/week`, `/month`, `/season`, `/e/<id>`, `/subscribe` | Week plan, month calendar, season overview, one event's full plan, calendar subscription (`/api/public/calendar.ics`) |
 | Coaches | `/login` | Sign in |
 | Coaches | `/coach/calendar`, `/coach/week`, `/coach/e/<id>` | Month, week, full-page editor |
 | Coaches | `/coach/drills`, `/coach/curriculum`, `/coach/competitions`, `/coach/templates`, `/coach/season`, `/coach/tracks`, `/coach/publish`, `/coach/backups`, `/coach/import`, `/coach/trash`, `/coach/account` | Library, themes, official meets sync, templates, season/breaks, planning tracks, publishing, published backups, import, trash, password |
+| Coaches | `/coach/posts`, `/coach/pages`, `/coach/roster`, `/coach/results` | Team Hub: posts, page sections, roster, team results |
 | Admins | `/coach/admin` | Coaches and invites, team settings, locations, colors, export, demo data |
 | First run | `/setup` | Create the first administrator (needs `SETUP_TOKEN`; then disabled forever) |
 | Recovery | `/forgot`, `/reset/<token>`, `/invite/<token>`, `/recover` | Password help, invite acceptance, break-glass recovery |
