@@ -15,6 +15,8 @@ export function proxy(request: NextRequest) {
     "img-src 'self' data: blob: https://i.ytimg.com",
     "font-src 'self'",
     "connect-src 'self'",
+    // Videos: the privacy-enhanced YouTube player, loaded only when someone taps a thumbnail.
+    "frame-src https://www.youtube-nocookie.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

@@ -1,3 +1,15 @@
+# Changes: Team Hub (December 2026)
+
+The team calendar is now the **GL Fencing Team Hub**. Every earlier address still works, and so does everything in the planner.
+
+- **New public pages:** Home, News, Schedule (list, week, month, season), Roster, Results with Resources, Learn Fencing (11 topics with drawings), Team Guide and Team Life.
+- **Home** leads with the next event. The full practice plan moved to the practice's own page.
+- **Meet pages** show Report, Bus leaves, Start and Back at GL first, say "Not posted yet" when a time is missing, and print as one page. Intensity is no longer shown on public meets, and official all-capitals titles appear in normal case (the stored titles and the calendar feed are unchanged).
+- The event type *Other* is now called **Team event** (label only).
+- **New coach pages:** Posts, Pages, Roster and Results, plus *Needs attention* on Meets.
+- `/api/health` reports the running commit. The security policy allows one frame address, `www.youtube-nocookie.com`, for videos after a tap.
+- Database: migrations `0004` and `0005`, additions only. See [OPERATIONS.md](OPERATIONS.md).
+
 # Changes — December 2026
 
 What changed in this round, by request, and the additional changes made on our own judgment (marked **extra**). Details: [COACH_GUIDE.md](COACH_GUIDE.md) (how to use it), [IMPORT_FORMAT.md](IMPORT_FORMAT.md), [ARCHITECTURE.md](ARCHITECTURE.md), [OPERATIONS.md](OPERATIONS.md).

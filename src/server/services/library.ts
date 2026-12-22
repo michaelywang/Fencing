@@ -413,6 +413,8 @@ export async function deleteSeason(actor: SessionUser, id: string) {
     if (!s) throw notFound("Season not found.");
     const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(events).innerJoin(tracks, eq(tracks.id, events.trackId)).where(eq(tracks.seasonId, id));
     const [{ m }] = await tx.select({ m: sql<number>`count(*)::int` }).from(publicEvents).where(eq(publicEvents.seasonId, id));
+    const [{ facts }] = await tx.select({ facts: sql<number>`((SELECT count(*) FROM roster_fencers WHERE season_id = ${id}) + (SELECT count(*) FROM event_results er JOIN logical_events le ON le.id = er.logical_id WHERE le.season_id = ${id}))::int` }).from(seasons).where(eq(seasons.id, id));
+    if (facts > 0) throw new AppError(409, "season_has_records", "This season has a roster or meet results, so it can't be deleted.");
     if (n > 0 || m > 0) {
       throw new AppError(409, "season_not_empty", `This season still has ${n} planned event${n === 1 ? "" : "s"} (including Trash) and ${m} published. Clear it and empty its Trash before deleting the season.`);
     }

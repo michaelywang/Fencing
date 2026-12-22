@@ -6,6 +6,10 @@ import { getEvent } from "@/server/services/events";
 import { getLocation, getSettings } from "@/server/services/settings";
 import { toPublicEvent } from "@/lib/projection";
 import { fromPublic } from "@/lib/view";
+import { MeetView } from "@/components/hub/MeetView";
+import { todayInTimeZone } from "@/lib/dates";
+import { isCompetition } from "@/lib/meets";
+import { getEventResults, getPublicPosts, getPublicSection } from "@/server/services/publicHub";
 import { PLAN_KINDS } from "@/lib/constants";
 import { PreviewBanner } from "@/components/coach/PreviewBanner";
 import { PracticeDetails, PracticeHeader } from "@/components/plan/PracticeHeader";
@@ -32,10 +36,16 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
     publishedAt: new Date().toISOString(),
   });
   const event = fromPublic(pub);
+  const isMeet = isCompetition(event);
+  const [posts, results, checklist] = isMeet
+    ? await Promise.all([getPublicPosts(settings.timezone, { eventId: event.id }), getEventResults(event.id), getPublicSection("guide", "meet-day-checklist")])
+    : [[], [], null];
   return (
     <div className="mx-auto max-w-6xl space-y-4">
       <PreviewBanner publication={rec.publication} eventId={rec.id} trackId={rec.trackId} />
-      {PLAN_KINDS.includes(event.kind) ? (
+      {isMeet ? (
+        <MeetView event={event} today={todayInTimeZone(settings.timezone)} timezone={settings.timezone} posts={posts} results={results} checklist={checklist} />
+      ) : PLAN_KINDS.includes(event.kind) ? (
         <>
           <PracticeHeader event={event} teamName={settings.teamName} />
           <Card className="p-3 sm:p-4">

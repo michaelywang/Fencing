@@ -115,6 +115,15 @@ Verified by `tests/integration/legacy-upgrade.test.ts` (a populated previous-rel
 
 Deploying runs `drizzle/0003_curriculum.sql` automatically (one transaction). It adds the curriculum tables (with a sample curriculum for all three weapons), `media`, the competition-sync tables, `team_settings` columns for the official schedule URL / auto-publish / appearance, and `kind` on phases (`break` for names like *recess*, *holiday*, *break*, *closed*; everything else `focus`, which is hidden from calendars). Events, links, published payloads, accounts and Trash are not changed. Take the usual checkpoint first (Neon time or `pg_dump`).
 
+## Team Hub upgrade (migrations `0004_team_hub`, `0005_team_hub_content`)
+
+- `0004` adds five tables (`posts`, `event_results`, `roster_seasons`, `roster_fencers`, `page_sections`). It changes no existing table.
+- `0005` adds the starter page sections, and the results of three December 2026 meets where those events exist. Every row is inserted only if it is missing, so it never overwrites a coach's work.
+- **To go back:** revert the Team Hub merge on GitHub (or in Vercel, *Deployments* → an earlier deployment → *Promote to Production*). The release before it is commit `8881d9e`. It ignores the new tables and was tested against the upgraded database. Posts, results, the roster and page texts stay in the database, unseen, and are back when the Team Hub is deployed again. No database step is needed.
+- `/api/health` returns the first seven characters of the running commit.
+- The nightly `pg_dump` and Neon restore cover the new tables. The JSON planning export does not.
+- **Deleting a season** is refused while it has a roster or results.
+
 ## Official schedule sync
 
 - **Schedule:** Vercel Cron calls `/api/cron/competitions` daily (`vercel.json`). Set `CRON_SECRET` in Vercel (any long random string) so only Vercel's scheduler can call it; without it, the endpoint still runs at most once per ~20 hours. Coaches opening the planner also trigger a background check when the last one is older than ~20 hours, and *Meets → Check official schedule now* runs it on demand.

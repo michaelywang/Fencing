@@ -1,6 +1,7 @@
 import { CanceledBadge, DemoBadge, EventTypeBadge, IntensityBadge, PublicationBadge, TentativeBadge } from "@/components/badges";
 import { RichText, ExternalLink } from "@/components/RichText";
 import { cx } from "@/components/ui";
+import { mapUrl } from "@/lib/meets";
 import { displayTitle, homeAwayLabel } from "@/lib/practice";
 import { formatClock, formatClockRange, formatDateLong, formatDuration } from "@/lib/dates";
 import type { ViewEvent } from "@/lib/view";
@@ -28,6 +29,8 @@ export function EventSummary({
   const canceled = event.status === "canceled";
   const where = event.location ? event.location.name : event.locationNote;
   const address = event.location?.address || event.meet?.address || "";
+  const map = mapUrl({ name: where, address });
+  const hideMap = event.kind === "practice" || event.kind === "recovery" || event.kind === "holiday";
   const coaches = event.coachAssignments;
   const hasCoaches = coaches && Object.values(coaches).some((c) => c.trim());
   return (
@@ -78,6 +81,7 @@ export function EventSummary({
             <dd className="text-slate-900">
               {where}
               {address ? <span className="block text-slate-600">{address}</span> : null}
+              {map && !hideMap ? <ExternalLink href={map}>Open in Maps</ExternalLink> : null}
             </dd>
           </div>
         ) : null}

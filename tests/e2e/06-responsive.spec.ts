@@ -12,6 +12,14 @@ const SIZES = {
   desktop: { viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 },
 } as const;
 
+/** The next published practice that has a plan (the full plan is on the event page, not on Home). */
+async function practiceWithPlan(page: Page): Promise<string> {
+  const { events } = await (await page.request.get("/api/public/events")).json();
+  const today = await page.evaluate(() => new Date().toISOString().slice(0, 10));
+  const plans = (events as Array<{ id: string; date: string; kind: string; status: string; blocks: unknown[]; title: string }>).filter((e) => e.kind === "practice" && e.status !== "canceled" && e.blocks.length && e.title.startsWith("DEMO"));
+  return `/e/${(plans.find((e) => e.date >= today) ?? plans[plans.length - 1]).id}`;
+}
+
 const shot = (page: Page, name: string) => page.screenshot({ path: `tests/e2e/.artifacts/screens/${name}.png`, fullPage: true });
 
 test.beforeAll(async ({ browser }) => {
@@ -27,11 +35,14 @@ for (const [name, device] of Object.entries(SIZES)) {
   test.describe(`${name}`, () => {
     test.use(device);
 
-    test("public home shows the next practice and a weapon-specific plan", async ({ page }) => {
+    test("public home shows what is next, and the practice page a weapon-specific plan", async ({ page }) => {
       await page.goto("/");
-      await expect(page.getByRole("heading", { name: /Today|next up/ })).toBeVisible();
+      await expect(page.getByRole("heading", { name: /Next up/ })).toBeVisible();
       await expect(page.getByText(/DEMO – /).first()).toBeVisible();
+      await expect(page.getByTestId("practice-plan")).toHaveCount(0);
       await expectNoHorizontalScroll(page);
+      await shot(page, `${name}-public-home`);
+      await page.goto(await practiceWithPlan(page));
       // Choose a weapon; it is remembered on this device.
       await page.getByRole("group", { name: "My weapon" }).first().getByRole("button", { name: "Épée" }).click();
       await expect(page.getByRole("group", { name: "My weapon" }).first().getByRole("button", { name: "Épée" })).toHaveAttribute("aria-pressed", "true");
@@ -42,7 +53,6 @@ for (const [name, device] of Object.entries(SIZES)) {
       await page.reload();
       await expect(page.getByRole("group", { name: "My weapon" }).first().getByRole("button", { name: "Épée" })).toHaveAttribute("aria-pressed", "true");
       await expectNoHorizontalScroll(page);
-      await shot(page, `${name}-public-home`);
     });
 
     test("public month, week and practice pages work without horizontal scrolling", async ({ page }) => {
@@ -56,10 +66,8 @@ for (const [name, device] of Object.entries(SIZES)) {
       await page.goto("/week?d=" + (await page.evaluate(() => new Date().toISOString().slice(0, 10))));
       await shot(page, `${name}-public-week`);
 
-      // Open the first practice of the demo week and use the plan controls.
-      await page.goto("/");
-      await page.getByRole("link", { name: "Full page" }).first().click();
-      await page.waitForURL(/\/e\//);
+      // Open a practice page and use the plan controls.
+      await page.goto(await practiceWithPlan(page));
       await expectNoHorizontalScroll(page);
       // Everything is readable without expanding anything: timeline bar, activity cards, squad panels.
       await expect(page.getByRole("navigation", { name: "Practice timeline" })).toBeVisible();

@@ -9,6 +9,8 @@ import { getDb } from "@/server/db";
 import { competitionSyncRuns } from "@/server/db/schema";
 import { addDays, todayInTimeZone } from "@/lib/dates";
 import { COMPETITION_KINDS } from "@/lib/constants";
+import { attentionIssues, publicTitle } from "@/lib/meets";
+import { getPublicEvents } from "@/server/services/public";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Competitions" };
@@ -18,12 +20,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (!ws) return <NoWorkspace />;
   const settings = await getSettings();
   const today = todayInTimeZone(settings.timezone);
-  const [status, records, locations, lastWithSummary] = await Promise.all([
+  const [status, records, locations, lastWithSummary, published] = await Promise.all([
     competitionStatus(),
     listEvents({ trackId: ws.track.id, from: addDays(today, -14), to: addDays(today, 300) }),
     listLocations({ includeArchived: true }),
     getDb().select().from(competitionSyncRuns).where(isNotNull(competitionSyncRuns.summary)).orderBy(desc(competitionSyncRuns.startedAt)).limit(1),
+    getPublicEvents(today, addDays(today, 365)),
   ]);
+  // Checks what families see (the published copy), not this track's unpublished edits.
+  const attention = published
+    .filter((e) => e.status !== "canceled")
+    .map((e) => ({ logicalId: e.id, title: publicTitle(e), date: e.date, issues: attentionIssues(e), editId: records.find((r) => r.logicalId === e.id)?.id ?? null }))
+    .filter((a) => a.issues.length);
   const comps = records
     .filter((r) => COMPETITION_KINDS.includes(r.kind))
     .map((r) => {
@@ -55,6 +63,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       lastSummary={lastWithSummary[0]?.summary ?? null}
       lastSummaryAt={lastWithSummary[0]?.startedAt ?? null}
       competitions={comps}
+      attention={attention}
     />
   );
 }

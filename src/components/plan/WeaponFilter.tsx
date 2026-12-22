@@ -30,7 +30,7 @@ export function WeaponFilterControl({
 }) {
   return (
     <div role="group" aria-label={label} className="inline-flex flex-wrap items-center gap-1">
-      <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</span>
+      <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</span>
       {OPTIONS.map((o) => (
         <button
           key={o.value}
