@@ -67,8 +67,13 @@ export const variationsSchema = z
 export type Variations = z.output<typeof variationsSchema>;
 
 /**
- * The instructional content of a drill. Lives in the library (`drills.content`)
- * and is COPIED (snapshot) into practice blocks when inserted.
+ * What an exercise says: a line of description, sets, reps and a footnote,
+ * filed under a theme. Lives in the library (`drills.content`) and is COPIED
+ * (snapshot) into practice blocks when inserted.
+ *
+ * objective, setup, steps, cues, work, rest and the other long fields belong to
+ * the older, timed practice format. They are still accepted and stored, but
+ * nothing new writes them (see lib/exercises.ts).
  */
 export const drillDetailsShape = {
   objective: rich(4000).default(""),
@@ -82,11 +87,13 @@ export const drillDetailsShape = {
   variations: variationsSchema,
   sets: line(60).default(""),
   reps: line(60).default(""),
+  /** Footnote under the reps: what one rep is ("1 rep = the width of the gym, once for each partner"). */
+  repsNote: line(300).default(""),
   work: line(60).default(""),
   rest: line(60).default(""),
   links: z.array(linkSchema).max(12).default([]),
-  /** One-line, at-a-glance description (the simplified editor's main text). */
-  summary: line(300).default(""),
+  /** How to do it, in about a line (shown under the exercise name). */
+  summary: line(600).default(""),
   /** ASCII drawing of the drill (shown in a monospace box). */
   diagram: diagramText().default(""),
   /** Uploaded picture/diagram (media id). */
@@ -112,7 +119,7 @@ export const drillSourceSchema = z
 export type DrillSource = z.output<typeof drillSourceSchema>;
 
 // ---------------------------------------------------------------------------
-// Practice blocks
+// Practice blocks (each one is an exercise; `start` keeps them in order)
 // ---------------------------------------------------------------------------
 export const blockSchema = z
   .object({

@@ -7,10 +7,8 @@
 | **In-app history** (revisions, Trash, undo) | Accidental edits/deletes/clears of events, phases and track-only drills | **Built in, always on** (verified by automated tests) | $0 |
 | **Published backups** (3 slots per season) | Earlier versions of what students saw; one-click, reversible restore | **Built in.** Automatic before clearing or replacing the public schedule; manual any time | $0 |
 | **Neon point-in-time restore** | The whole database, back to any moment in the restore window | **Automatic once Neon is connected.** Free plan: 6 hours. Launch plan: up to 7 days | $0 / paid |
-| **Planning export (JSON)** | Portable copy of tracks, drills, templates, phases and notes (Import → Export) | **Manual**: a person clicks it (suggested: weekly during the season) | $0 |
+| **Planning export (JSON)** | Portable copy of tracks, practices, exercises, templates, phases and notes (Import → Export) | **Manual**: a person clicks it (suggested: weekly during the season) | $0 |
 | **Nightly encrypted `pg_dump`** (`.github/workflows/backup.yml`) | Full database copy kept 30 days on GitHub | **Not active until you add two repository secrets** (see below) | $0 within GitHub's free Actions minutes |
-
-Nothing has been configured on your accounts yet. The table describes what each layer does once set up.
 
 > The free plan's 6-hour restore window is short. For a season's worth of planning, either turn on the nightly backup workflow (free) **or** upgrade Neon to Launch for a 7-day window. Doing both is best.
 
@@ -72,7 +70,7 @@ pg_dump --format=custom --no-owner "postgres://…direct-url…" > gl-fencing-$(
 
 ## Planning export (JSON, administrators)
 
-*Import → Export* downloads either one track (importable into any track: a round trip) or every season and track (`planningExport.workspaces`), with drills, templates, phases, locations, events (including private notes and publication state) and the coach roster (names, emails, roles; **never** passwords or tokens). It uses the import format plus a versioned `planningExport` extension — see [IMPORT_FORMAT.md](IMPORT_FORMAT.md#export-planning-export). It is a copy of the **working plans**, not of the public schedule, and not a database backup. Store it privately.
+*Import → Export* downloads either one track (importable into any track: a round trip) or every season and track (`planningExport.workspaces`), with exercises, templates, phases, locations, events (including private notes and publication state) and the coach roster (names, emails, roles; **never** passwords or tokens). It uses the import format plus a versioned `planningExport` extension — see [IMPORT_FORMAT.md](IMPORT_FORMAT.md#export-planning-export). It is a copy of the **working plans**, not of the public schedule, and not a database backup. Store it privately.
 
 ## Account recovery
 
@@ -124,6 +122,15 @@ Deploying runs `drizzle/0003_curriculum.sql` automatically (one transaction). It
 - The nightly `pg_dump` and Neon restore cover the new tables. The JSON planning export does not.
 - **Deleting a season** is refused while it has a roster or results.
 
+## Sets and reps, Injury Care and Resources (migrations `0006_sets_and_reps`, `0007_sets_and_reps_content`)
+
+- `0006` adds one column, `page_sections.exercises` (default: an empty list). Nothing else in the database's structure changes.
+- `0007` adds starting themes and subcategories, and the starting text of Injury Care and Resources. A row is added only if it is missing, so it never overwrites a coach's work, and running it twice changes nothing.
+- **No practice is rewritten.** Practices from the older, timed format are shown in the short form, and their full text stays stored until a coach edits or simplifies them. History keeps the version before that.
+- **To go back:** revert the merge on GitHub (or in Vercel, *Deployments* → an earlier deployment → *Promote to Production*). The release before it is commit `29cf248`. It was tested against the upgraded database. No database step is needed. Practices written as sets and reps show there as a list of one-minute activities without their footnotes. The footnotes stay stored, unless that practice is edited in the older release.
+- **A copy of the past:** Coach → *Practice log* → *Download spreadsheet* gives every practice of the season, with the whole text of the older format. It is a copy to read and keep, not a backup to restore from.
+- The JSON planning export holds practices, exercises, themes and templates, but not the texts of Injury Care, Resources and the other pages. `pg_dump` and Neon restore hold everything.
+
 ## Official schedule sync
 
 - **Schedule:** Vercel Cron calls `/api/cron/competitions` daily (`vercel.json`). Set `CRON_SECRET` in Vercel (any long random string) so only Vercel's scheduler can call it; without it, the endpoint still runs at most once per ~20 hours. Coaches opening the planner also trigger a background check when the last one is older than ~20 hours, and *Meets → Check official schedule now* runs it on demand.
@@ -135,7 +142,7 @@ Deploying runs `drizzle/0003_curriculum.sql` automatically (one transaction). It
 
 - One request handles a whole season: up to **2,000 events** per bulk operation (publish, replace, clear, restore, duplicate track) and 1,500 per import file. Larger scopes are refused with a clear message **before** anything changes; split them by date range. Each operation is one transaction — never a sequence of partial commits.
 - A full-season replacement or import touches the database a few thousand times; with Vercel and Neon in the same region this takes seconds. Keep the Vercel function in the Neon region (see DEPLOYMENT.md).
-- Pictures: up to 3 MB each, stored in the database (they count toward Neon storage); an import accepts up to 300 pictures.
+- Pictures come only with a command-line import: up to 3 MB each, stored in the database (they count toward Neon storage). Practice pages show a video link instead.
 - Cancel-and-move looks at most 60 days ahead and 20 practices.
 
 ## Monitoring

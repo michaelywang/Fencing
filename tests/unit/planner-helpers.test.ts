@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { buildIcs, eventLines, foldLine, icsEscape } from "@/lib/icsFeed";
-import { doseLabel, doseParts } from "@/lib/drillText";
-import { dayMinutes, looksLikeAnchor, planMinutes, shiftSteps } from "@/lib/shift";
+import { looksLikeAnchor, shiftSteps } from "@/lib/shift";
 import { cleanAppearance, paletteCss, PRESETS, readableOn, resolvePalette } from "@/lib/appearance";
-import { layoutPlan, type LayoutBlock } from "@/lib/planLayout";
-import { computeTally, levelFor, type Curriculum } from "@/lib/curriculum";
 import { inferPhaseKind, isBreakPhase } from "@/lib/phases";
 import type { PublicEvent } from "@/lib/projection";
-import type { Weapon } from "@/lib/weapons";
 
 // ---------------------------------------------------------------------------
 // Calendar subscription feed
@@ -90,24 +86,6 @@ describe("calendar feed (ICS)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Workout-style drill wording
-// ---------------------------------------------------------------------------
-describe("dose wording", () => {
-  it("formats sets × reps and short work/rest like a workout card", () => {
-    expect(doseParts({ sets: "3", reps: "5 each side", work: "30 s", rest: "15 s" })).toEqual({ main: "3 × 5 each side", timing: "30 s on / 15 s off" });
-    expect(doseLabel({ sets: "4" })).toBe("4 sets");
-    expect(doseLabel({ sets: "1" })).toBe("1 set");
-    expect(doseLabel({ reps: "8" })).toBe("8 reps");
-    expect(doseLabel({ rest: "20 s" })).toBe("rest 20 s");
-    expect(doseLabel({})).toBe("");
-  });
-
-  it("keeps long free-text timing readable instead of 'X on / Y off'", () => {
-    expect(doseParts({ work: "See the 1/2/3 patterns in steps", rest: "Reset to safe measure" }).timing).toBe("See the 1/2/3 patterns in steps · rest: Reset to safe measure");
-  });
-});
-
-// ---------------------------------------------------------------------------
 // Cancel-and-shift helpers
 // ---------------------------------------------------------------------------
 describe("shift helpers", () => {
@@ -121,14 +99,10 @@ describe("shift helpers", () => {
     expect(shiftSteps(["mon", "wed", "thu"], 9)).toHaveLength(3); // clamps to the last day
   });
 
-  it("recognizes pre-competition days and measures plans", () => {
+  it("recognizes pre-competition days", () => {
     expect(looksLikeAnchor({ title: "Pre-meet bouting", theme: "" })).toBe(true);
     expect(looksLikeAnchor({ title: "Light day", theme: "pre tournament sharpening" })).toBe(true);
     expect(looksLikeAnchor({ title: "Prepare the parry", theme: "" })).toBe(false);
-    expect(planMinutes({ blocks: [{ start: 0, duration: 15 }, { start: 15, duration: 135 }], targetMinutes: 120 })).toBe(150);
-    expect(planMinutes({ blocks: [], targetMinutes: 120 })).toBe(120);
-    expect(dayMinutes({ startTime: "17:25", endTime: "20:00" })).toBe(155);
-    expect(dayMinutes({ startTime: null, endTime: "20:00" })).toBeNull();
   });
 });
 
@@ -159,96 +133,8 @@ describe("appearance", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Student practice layout
+// Breaks
 // ---------------------------------------------------------------------------
-const blk = (id: string, scope: "shared" | "weapon", weapons: Weapon[], start: number, duration: number, title: string, extra: Partial<LayoutBlock> = {}): LayoutBlock => ({ id, scope, weapons, start, duration, title, category: "technical", ...extra });
-
-describe("practice layout", () => {
-  const blocks = [
-    blk("warm", "shared", [], 0, 15, "Warm-up"),
-    blk("lf", "weapon", ["foil"], 15, 30, "Line drills"),
-    blk("le", "weapon", ["epee"], 15, 30, "Line drills"),
-    blk("ls", "weapon", ["saber"], 15, 30, "Line drills"),
-    blk("f1", "weapon", ["foil"], 45, 10, "Parry 4"),
-    blk("e1", "weapon", ["epee"], 45, 10, "Point ladder"),
-    blk("s1", "weapon", ["saber"], 45, 10, "Attack on the march"),
-    blk("lesson", "weapon", ["foil"], 45, 20, "Individual lessons", { allowOverlap: true }),
-    blk("bout", "shared", [], 65, 20, "Bouting"),
-  ];
-
-  it("folds identical squad copies, groups parallel drills and attaches side activities", () => {
-    const items = layoutPlan(blocks);
-    expect(items.map((i) => i.type)).toEqual(["together", "together", "squads", "together"]);
-    const lines = items[1];
-    expect(lines.type === "together" && lines.who).toBe("squads");
-    expect(lines.type === "together" && [lines.block.id, ...lines.block.mergedIds].sort()).toEqual(["le", "lf", "ls"]);
-    expect(lines.type === "together" && lines.block.lanes).toEqual(["foil", "epee", "saber"]);
-    const squads = items[2];
-    expect(squads.type === "squads" && squads.lanes.map((l) => l.blocks.map((b) => b.id))).toEqual([["f1"], ["e1"], ["s1"]]);
-    expect(squads.alongside.map((b) => b.id)).toEqual(["lesson"]);
-  });
-
-  it("shows only the reader's squad when one weapon is chosen", () => {
-    const items = layoutPlan(blocks, ["epee"]);
-    const squads = items.find((i) => i.type === "squads");
-    expect(squads && squads.type === "squads" && squads.lanes.map((l) => l.weapon)).toEqual(["epee"]);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Curriculum roll-up and levels
-// ---------------------------------------------------------------------------
-const curriculum: Curriculum = {
-  themes: [
-    { id: "t-fw", weapon: "all", key: "footwork", name: "Footwork", description: "", color: "#334155", sortOrder: 1, archived: false, categories: [] },
-    {
-      id: "t-march",
-      weapon: "saber",
-      key: "march",
-      name: "Attacking on the march",
-      description: "",
-      color: "#a6192e",
-      sortOrder: 1,
-      archived: false,
-      categories: [{ id: "c-compound", themeId: "t-march", key: "compound", name: "Compound attack", description: "", sortOrder: 1, archived: false }],
-    },
-  ],
-};
-
-describe("curriculum roll-up", () => {
-  const practice = (date: string, status = "scheduled", done: boolean | null = null) => ({
-    date,
-    kind: "practice",
-    status,
-    blocks: [
-      { scope: "shared" as const, weapons: [], start: 0, title: "Ladder", category: "footwork", themeId: "t-fw", categoryId: null, done: null },
-      { scope: "weapon" as const, weapons: ["saber" as Weapon], start: 15, title: "Feint 4, disengage, 3", category: "technical", themeId: "t-march", categoryId: "c-compound", done },
-      { scope: "weapon" as const, weapons: ["foil" as Weapon], start: 15, title: "Unmapped foil drill", category: "technical", themeId: null, categoryId: null, done: null },
-    ],
-  });
-
-  it("counts each drill once: past as done (unless skipped), future as planned, canceled not at all", () => {
-    const events = [practice("2027-01-04"), practice("2027-01-05", "scheduled", false), practice("2027-01-20"), practice("2027-01-06", "canceled")];
-    const all = computeTally(events, curriculum, { today: "2027-01-10", weapon: "all" });
-    expect(all.practices).toBe(3);
-    expect(all.done).toBe(3); // 2 footwork + 1 saber (the skipped one is not counted)
-    expect(all.planned).toBe(2);
-    expect(all.unmapped).toEqual({ done: 2, planned: 1 });
-    const saber = computeTally(events, curriculum, { today: "2027-01-10", weapon: "saber" });
-    const march = saber.lanes.find((l) => l.lane === "saber")!.themes[0];
-    expect(march.categories).toEqual([{ categoryId: "c-compound", done: 1, planned: 1 }]);
-    const foil = computeTally(events, curriculum, { today: "2027-01-10", weapon: "foil" });
-    expect(foil.lanes.map((l) => l.lane)).toEqual(["all"]);
-  });
-
-  it("levels up with drills done", () => {
-    expect(levelFor(0).name).toBe("Not started");
-    expect(levelFor(5).name).toBe("Practicing");
-    expect(levelFor(8).next).toEqual({ name: "Reinforced", at: 12, remaining: 4 });
-    expect(levelFor(30).progress).toBe(1);
-  });
-});
-
 describe("break phases", () => {
   it("treats closures as breaks and hides old focus phases", () => {
     expect(inferPhaseKind("Winter recess")).toBe("break");

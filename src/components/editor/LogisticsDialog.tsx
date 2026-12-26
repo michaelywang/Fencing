@@ -30,7 +30,7 @@ const show = (v: string | null) => (v === null || v === "" ? "—" : /^\d\d:\d\d
  * Quick logistics update: change date, times, venue, report and bus times of a
  * PUBLISHED event and publish ONLY those fields now. The starting point is
  * what students currently see — not this track's unfinished draft — so draft
- * drill or plan edits stay private. The working copy gets the same fields.
+ * edits to the exercises stay private. The working copy gets the same fields.
  */
 export function LogisticsDialog({
   logicalId,
@@ -128,7 +128,7 @@ export function LogisticsDialog({
       ) : (
         <div className="space-y-3 text-sm">
           <p className="text-slate-700">
-            Starts from what students see now. Only the fields below are published — unfinished plan or drill edits in this track stay private. The event keeps its link.
+            Starts from what students see now. Only the fields below are published — unfinished edits to the exercises in this track stay private. The event keeps its link.
           </p>
           <div className="grid gap-2 sm:grid-cols-3">
             <label>

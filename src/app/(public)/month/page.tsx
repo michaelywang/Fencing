@@ -1,16 +1,14 @@
 import Link from "next/link";
 import { ScheduleTabs } from "@/components/hub/ScheduleTabs";
-import { cookies } from "next/headers";
 import { PublicMonth } from "@/components/public/PublicMonth";
-import { ThemeTally } from "@/components/curriculum/ThemeTally";
+import { SectionTitle } from "@/components/hub/bits";
+import { ThemeRollUp } from "@/components/plan/ThemeRollUp";
 import { getCurriculum } from "@/server/services/curriculum";
-import { computeTallies } from "@/lib/curriculum";
-import { WeaponPreferencePicker } from "@/components/plan/WeaponFilter";
+import { rollUp } from "@/lib/exercises";
 import { buttonClass } from "@/components/ui";
 import { getPhasesInRange, getPublicEvents, getPublicMeta, publicSnapshot } from "@/server/services/public";
 import { addMonths, formatMonthYear, monthGrid, monthKey, monthOf, parseMonthKey, todayInTimeZone } from "@/lib/dates";
-import { fromPublic } from "@/lib/view";
-import { WEAPON_PREF_COOKIE, parseWeaponFilter } from "@/lib/weapons";
+import { asCard, fromPublic } from "@/lib/view";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Month" };
@@ -27,9 +25,8 @@ export default async function PublicMonthPage({ searchParams }: { searchParams: 
     return { meta, year, month, events: (await getPublicEvents(from, to, db)).map(fromPublic), phases: await getPhasesInRange(from, to, db) };
   });
   const today = todayInTimeZone(meta.timezone);
-  const weapon = parseWeaponFilter((await cookies()).get(WEAPON_PREF_COOKIE)?.value);
-  const key = monthKey(year, month);
-  const tallies = computeTallies(events.filter((e) => e.date.startsWith(key)), await getCurriculum(), today);
+  const curriculum = await getCurriculum();
+  const roll = rollUp(events.filter((e) => e.date.startsWith(monthKey(year, month))), curriculum);
   const prev = addMonths(year, month, -1);
   const next = addMonths(year, month, 1);
 
@@ -50,9 +47,13 @@ export default async function PublicMonthPage({ searchParams }: { searchParams: 
           </Link>
         </nav>
       </div>
-      <WeaponPreferencePicker initial={weapon} />
-      <PublicMonth year={year} month={month} today={today} events={events} phases={phases} weapon={weapon} />
-      {tallies.all.practices > 0 ? <ThemeTally tallies={tallies} title={`${formatMonthYear(year, month)} by theme`} initialWeapon={weapon} /> : null}
+      <PublicMonth year={year} month={month} today={today} events={events.map((e) => asCard(e, curriculum))} phases={phases} />
+      {roll.count ? (
+        <section aria-labelledby="month-themes" className="space-y-2 pt-3">
+          <SectionTitle id="month-themes">{`${formatMonthYear(year, month)} by theme`}</SectionTitle>
+          <ThemeRollUp roll={roll} eventHref={(id) => `/e/${id}`} />
+        </section>
+      ) : null}
     </div>
   );
 }

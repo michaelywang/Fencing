@@ -10,12 +10,16 @@ export const CMS_ID = "8d0c6a2e-5b1f-4f57-9a3c-0f3c8a1e2b01";
 export const GL_ID = "8d0c6a2e-5b1f-4f57-9a3c-0f3c8a1e2b02";
 export const SECRET = "PRIVATE-MARKER-c0ffee";
 
-/** INSERT statements for the sample curriculum, taken from the migration itself. */
-const CURRICULUM_SEED = fs
-  .readFileSync(path.resolve("drizzle/0003_curriculum.sql"), "utf8")
-  .split("--> statement-breakpoint")
-  .map((s) => s.replace(/^\s*--.*$/gm, "").trim())
-  .filter((s) => /^INSERT INTO "curriculum_/.test(s));
+/** Statements of one migration that start with the given text (comments removed). */
+export const seedStatements = (file: string, start: string): string[] =>
+  fs
+    .readFileSync(path.resolve("drizzle", file), "utf8")
+    .split("--> statement-breakpoint")
+    .map((s) => s.replace(/^\s*--.*$/gm, "").trim())
+    .filter((s) => s.startsWith(start));
+
+/** The starting themes and subcategories, taken from the migrations themselves. */
+const CURRICULUM_SEED = ["0003_curriculum.sql", "0007_sets_and_reps_content.sql"].flatMap((f) => seedStatements(f, 'INSERT INTO "curriculum_'));
 
 export const SEASON_ID = "8d0c6a2e-5b1f-4f57-9a3c-0f3c8a1e2c01";
 export const TRACK_A = "8d0c6a2e-5b1f-4f57-9a3c-0f3c8a1e2d0a";
@@ -31,7 +35,7 @@ export async function resetDb() {
     backup_snapshots, event_publications, track_baselines, public_events, public_phases, event_revisions, events,
     logical_events, phases, tracks, publish_log, drills, templates, seasons, locations, team_settings, competition_sync_runs,
     competition_sync_items, media, curriculum_categories, curriculum_themes RESTART IDENTITY CASCADE`);
-  // the sample curriculum exactly as the migration seeds it
+  // the starting themes exactly as the migrations add them
   for (const stmt of CURRICULUM_SEED) await db.execute(sql.raw(stmt));
   await db.execute(sql`INSERT INTO team_settings (id, default_practice_location_id, default_meet_location_id) VALUES (1, ${CMS_ID}, ${GL_ID})`);
   await db.execute(sql`INSERT INTO locations (id, name, short_name, kind, sort_order) VALUES
@@ -52,7 +56,7 @@ export async function makeUser(role: "admin" | "coach" = "coach", email?: string
   return { id: u.id, email: u.email, name: u.name, role: u.role };
 }
 
-/** A complete, correctly timed 150-minute practice document. */
+/** A practice the way they were written before sets and reps: timed blocks for 150 minutes. */
 export function practiceDoc(overrides: Record<string, unknown> = {}) {
   return {
     kind: "practice",
@@ -81,6 +85,19 @@ export function practiceDoc(overrides: Record<string, unknown> = {}) {
       { id: "close", scope: "shared", start: 135, duration: 10, category: "closing", title: "Closing circle" },
       { id: "eq", scope: "shared", start: 145, duration: 5, category: "equipment", title: "Equipment return" },
     ],
+    ...overrides,
+  };
+}
+
+/** A practice in sets and reps. `rows` are [name, theme id, more fields]. */
+export function exerciseDoc(date: string, rows: Array<[name: string, themeId: string | null, more?: Record<string, unknown>]>, overrides: Record<string, unknown> = {}) {
+  return {
+    kind: "practice",
+    date,
+    startTime: "17:30",
+    endTime: "20:00",
+    title: `Practice ${date}`,
+    blocks: rows.map(([title, themeId, more], i) => ({ id: `x${i}`, scope: "shared", start: i, duration: 1, title, themeId, ...more })),
     ...overrides,
   };
 }

@@ -1,47 +1,19 @@
 import Link from "next/link";
-import { EmptyLine, FilterPills, LinkTabs, PageTitle } from "@/components/hub/bits";
+import { permanentRedirect } from "next/navigation";
+import { EmptyLine, FilterPills, PageTitle } from "@/components/hub/bits";
 import { TeamResultPanel } from "@/components/hub/ResultLines";
-import { SectionCard } from "@/components/hub/SectionCard";
 import { formatDateMedium } from "@/lib/dates";
 import { TEAMS, TEAM_LABEL, recordText, seasonRecord } from "@/lib/hub/results";
 import { homeAwayLabel } from "@/lib/practice";
 import { publicSnapshot } from "@/server/services/public";
-import { getPublicResults, getPublicSections, getSeasonNames } from "@/server/services/publicHub";
+import { getPublicResults, getSeasonNames } from "@/server/services/publicHub";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Results" };
 
 export default async function ResultsPage({ searchParams }: { searchParams: Promise<{ tab?: string | string[]; season?: string | string[] }> }) {
   const { tab, season } = await searchParams;
-  const resources = tab === "resources";
-  const tabs = (
-    <LinkTabs
-      label="Results and resources"
-      tabs={[
-        { href: "/results", label: "Results", active: !resources },
-        { href: "/results?tab=resources", label: "Resources", active: resources },
-      ]}
-    />
-  );
-
-  if (resources) {
-    const sections = await getPublicSections("resources");
-    return (
-      <div className="space-y-5">
-        <PageTitle title="Resources" />
-        {tabs}
-        {sections.length ? (
-          <div className="grid gap-4 md:grid-cols-2 md:items-start">
-            {sections.map((s) => (
-              <SectionCard key={s.key} section={s} />
-            ))}
-          </div>
-        ) : (
-          <EmptyLine>Useful links will be posted here.</EmptyLine>
-        )}
-      </div>
-    );
-  }
+  if (tab === "resources") permanentRedirect("/resources"); // its address before Resources became a page of its own
 
   const { all, names } = await publicSnapshot(async (db) => {
     const all = await getPublicResults(db);
@@ -55,7 +27,6 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
   return (
     <div className="space-y-5">
       <PageTitle eyebrow={shown ? names.get(shown) : undefined} title="Results" />
-      {tabs}
       {seasons.length > 1 ? <FilterPills label="Season" options={seasons.map((s) => ({ label: names.get(s) ?? "Season", href: `/results?season=${s}`, active: s === shown }))} /> : null}
       {list.length === 0 ? <EmptyLine>Scores will be posted here after the first meet.</EmptyLine> : null}
       {flat.some((r) => r.glScore !== null) ? (

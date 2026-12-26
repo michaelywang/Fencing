@@ -30,7 +30,7 @@ import type { BackupEventEntry, BackupMeta, BackupPhase, BackupSeasonDisplay, Li
 import type { AppearanceSettings } from "@/lib/appearance";
 import type { SyncRunSummary, SyncSourceEvent } from "@/lib/competitionTypes";
 import type { HubLink } from "@/lib/hub/links";
-import type { DiagramKey, HubVideo } from "@/lib/hub/pages";
+import type { DiagramKey, HubVideo, SectionExercise } from "@/lib/hub/pages";
 
 /** Raw bytes (images). */
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -781,13 +781,15 @@ export const pageSections = pgTable(
   "page_sections",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    page: text("page", { enum: ["guide", "life", "learn", "resources", "home"] }).notNull(),
+    page: text("page", { enum: ["guide", "life", "learn", "resources", "home", "prevent", "recover"] }).notNull(),
     /** Stable address of the section on its page. */
     key: text("key").notNull(),
     title: text("title").notNull(),
     body: text("body").notNull().default(""),
     links: jsonb("links").$type<HubLink[]>().notNull().default([]),
     videos: jsonb("videos").$type<HubVideo[]>().notNull().default([]),
+    /** Injury Care pages: exercises with sets and reps. */
+    exercises: jsonb("exercises").$type<SectionExercise[]>().notNull().default([]),
     diagrams: jsonb("diagrams").$type<DiagramKey[]>().notNull().default([]),
     sortOrder: integer("sort_order").notNull().default(0),
     published: boolean("published").notNull().default(false),

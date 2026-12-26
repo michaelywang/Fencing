@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { api, ApiError } from "@/lib/api-client";
-import { AI_IMPORT_PROMPT } from "@/lib/aiPrompt";
+import { aiImportPrompt } from "@/lib/aiPrompt";
 import { startOfWeek, formatWeekRange, formatDateMedium } from "@/lib/dates";
 import { EVENT_KIND_LABEL, type EventKind } from "@/lib/constants";
-import { IMAGE_ACCEPT, mediaUrl, uploadImage } from "@/components/media/upload";
+import { useCurriculum } from "@/components/CurriculumContext";
 import { Button, Notice, cx, inputClass } from "@/components/ui";
 import { CheckboxField } from "@/components/editor/fields";
 import { useCoach, useToast } from "./CoachContext";
@@ -35,21 +35,15 @@ interface Report {
   images: { linked: number; missing: string[] };
 }
 
-interface Picture {
-  name: string;
-  id: string | null;
-  error?: string;
-}
-
 export function ImportPage() {
   const toast = useToast();
   const { user } = useCoach();
   const { trackId, track, season } = useTrack();
+  const { curriculum } = useCurriculum();
+  const prompt = useMemo(() => aiImportPrompt(curriculum), [curriculum]);
   const [updateShared, setUpdateShared] = useState(false);
   const [replace, setReplace] = useState(true);
   const [includePast, setIncludePast] = useState(false);
-  const [pictures, setPictures] = useState<Picture[]>([]);
-  const [uploading, setUploading] = useState(false);
   const [tab, setTab] = useState<"json" | "ics">("json");
   const [text, setText] = useState("");
   const [report, setReport] = useState<Report | null>(null);
@@ -74,8 +68,7 @@ export function ImportPage() {
     if (data === null) return;
     setBusy(true);
     try {
-      const images = Object.fromEntries(pictures.filter((p) => p.id).map((p) => [p.name, p.id!]));
-      const r = await api<Report>("/api/import", { body: { data, dryRun, trackId, updateShared, replace, scope: includePast ? "all" : "future", images } });
+      const r = await api<Report>("/api/import", { body: { data, dryRun, trackId, updateShared, replace, scope: includePast ? "all" : "future" } });
       setReport(r);
       if (!dryRun && r.ok) toast({ message: `Imported into ${r.target?.trackName ?? "the track"}. New and updated events are drafts until you publish them.`, tone: "success" });
     } catch (e) {
@@ -99,23 +92,6 @@ export function ImportPage() {
     } else {
       setText(content);
     }
-  }
-
-  async function addPictures(files: FileList | null) {
-    if (!files?.length) return;
-    setUploading(true);
-    setReport(null);
-    const added: Picture[] = [];
-    for (const f of Array.from(files).slice(0, 100)) {
-      try {
-        const m = await uploadImage(f);
-        added.push({ name: f.name, id: m.id });
-      } catch (e) {
-        added.push({ name: f.name, id: null, error: e instanceof ApiError ? e.message : "Upload failed" });
-      }
-    }
-    setPictures((prev) => [...prev.filter((p) => !added.some((a) => a.name === p.name)), ...added]);
-    setUploading(false);
   }
 
   function toggleIncludePast(v: boolean) {
@@ -156,7 +132,7 @@ export function ImportPage() {
           Imports never change the public schedule.
         </Notice>
         <p className="text-sm text-slate-600">
-          Bulk-load drills, practice plans, themes and meets. Every import is checked first (nothing is saved), then applied in one step — all or nothing. Imported events arrive as <strong>private drafts</strong>; re-importing the same keys updates them instead of duplicating. Past practices are left alone unless you include past dates.
+          Load many practices, meets and themes at once. Every file is checked first (nothing is saved), then imported in one step. Everything arrives as a <strong>private draft</strong>, and importing the same file again updates it instead of adding it twice. Past practices are left alone unless you include past dates.
         </p>
         <div role="tablist" className="flex gap-1 border-b border-slate-200">
           {(["json", "ics"] as const).map((t) => (
@@ -203,38 +179,9 @@ export function ImportPage() {
         )}
         <label className="block">
           <span className="mb-0.5 block text-xs font-semibold text-slate-700">File contents (you can also paste JSON here)</span>
-          <textarea className={cx(inputClass, "font-mono text-xs")} rows={14} value={text} onChange={(e) => { setText(e.target.value); setReport(null); }} placeholder='{ "format": "gl-fencing-plan", "version": 1, "drills": [], "events": [] }' />
+          <textarea className={cx(inputClass, "font-mono text-xs")} rows={14} value={text} onChange={(e) => { setText(e.target.value); setReport(null); }} placeholder='{ "format": "gl-fencing-plan", "version": 1, "events": [] }' />
         </label>
         {parseError ? <Notice tone="error">{parseError}</Notice> : null}
-        {tab === "json" ? (
-          <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-sm" data-testid="import-pictures">
-            <p className="font-semibold text-slate-800">Drill pictures (optional)</p>
-            <p className="text-slate-600">
-              Add stick-figure drawings or photos. A drill or block uses one with <code className="rounded bg-slate-100 px-1">&quot;image&quot;: &quot;file-name.png&quot;</code>, or automatically when the picture is named like the drill&apos;s key or title (e.g. <code className="rounded bg-slate-100 px-1">beat-lunge.png</code>).
-            </p>
-            <input type="file" multiple accept={IMAGE_ACCEPT} aria-label="Choose drill pictures" disabled={uploading} onChange={(e) => void addPictures(e.target.files)} />
-            {uploading ? <p className="text-slate-500">Uploading pictures…</p> : null}
-            {pictures.length ? (
-              <ul className="flex flex-wrap gap-2">
-                {pictures.map((p) => (
-                  <li key={p.name} className={cx("flex items-center gap-1.5 rounded-md border px-1.5 py-1 text-xs", p.id ? "border-slate-200" : "border-red-300 bg-red-50 text-red-900")}>
-                    {p.id ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={mediaUrl(p.id)} alt="" className="h-8 w-8 rounded object-cover" />
-                    ) : null}
-                    <span className="max-w-40 truncate" title={p.error ?? p.name}>
-                      {p.name}
-                      {p.error ? ` — ${p.error}` : ""}
-                    </span>
-                    <button type="button" className="rounded px-1 text-slate-500 hover:bg-slate-100" aria-label={`Remove ${p.name}`} onClick={() => { setPictures((prev) => prev.filter((x) => x.name !== p.name)); setReport(null); }}>
-                      ✕
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : null}
         <fieldset className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-sm" data-testid="import-mode">
           <legend className="px-1 font-semibold text-slate-800">What should this file do?</legend>
           <label className="flex items-start gap-2">
@@ -263,8 +210,8 @@ export function ImportPage() {
           </div>
         </fieldset>
         <CheckboxField
-          label="Also update the SHARED drill library, templates, venues and season dates from this file"
-          hint="Off (recommended): drills and templates in the file become track-only copies; identical shared ones are reused unchanged. The check lists any shared change it would make."
+          label="Also update the shared exercise library, templates, venues and season dates from this file"
+          hint="Only matters for files that contain them, such as a full export. Off (recommended): they become copies for this track. The check lists every shared change it would make."
           checked={updateShared}
           onChange={(v) => {
             setUpdateShared(v);
@@ -277,7 +224,7 @@ export function ImportPage() {
           </Button>
           <Button
             variant="publish"
-            disabled={busy || uploading || !report || !report.ok || !report.dryRun}
+            disabled={busy || !report || !report.ok || !report.dryRun}
             onClick={() =>
               window.confirm(
                 `Import into ${track?.name}? Events arrive as drafts${report?.removed.length ? `; ${report.removed.length} event${report.removed.length === 1 ? "" : "s"} not in the file move to Trash` : ""}${includePast ? "; PAST dates can change" : ""}${updateShared ? "; SHARED library items listed in the check will be changed" : ""}.`,
@@ -337,7 +284,7 @@ export function ImportPage() {
             ) : null}
             {report.curriculumChanges.length ? (
               <div>
-                <p className="font-semibold text-slate-800">Curriculum themes (shared by every track)</p>
+                <p className="font-semibold text-slate-800">Themes (shared by every track)</p>
                 <ul className="ml-4 list-disc">
                   {report.curriculumChanges.map((c, i) => (
                     <li key={i}>{c}</li>
@@ -347,7 +294,7 @@ export function ImportPage() {
             ) : null}
             {report.images.linked || report.images.missing.length ? (
               <p className="text-slate-700">
-                Pictures: {report.images.linked} linked to drills.
+                Pictures: {report.images.linked} linked.
                 {report.images.missing.length ? <span className="text-amber-900"> Not found: {report.images.missing.join(", ")}.</span> : null}
               </p>
             ) : null}
@@ -414,13 +361,13 @@ export function ImportPage() {
       <aside className="space-y-3">
         <div className="rounded-lg border border-slate-200 bg-white p-3">
           <h2 className="text-sm font-bold text-slate-900">Turn messy notes into an import file with AI</h2>
-          <p className="mt-1 text-sm text-slate-600">Copy this prompt into your AI assistant, paste your notes after it, and upload the JSON it gives back. Check the file here before importing.</p>
-          <textarea readOnly className={cx(inputClass, "mt-2 font-mono text-[11px]")} rows={12} value={AI_IMPORT_PROMPT} aria-label="AI prompt" />
+          <p className="mt-1 text-sm text-slate-600">Copy this prompt into your AI assistant, paste your notes after it, and upload the file it gives back. It already knows your current themes and subcategories.</p>
+          <textarea readOnly className={cx(inputClass, "mt-2 font-mono text-[11px]")} rows={12} value={prompt} aria-label="AI prompt" />
           <Button
             size="sm"
             className="mt-2"
             onClick={() => {
-              void navigator.clipboard.writeText(AI_IMPORT_PROMPT).then(
+              void navigator.clipboard.writeText(prompt).then(
                 () => toast({ message: "Prompt copied.", tone: "success" }),
                 () => toast({ message: "Copy failed — select the text and copy it manually.", tone: "error" }),
               );
@@ -432,10 +379,17 @@ export function ImportPage() {
         </div>
         <div className="rounded-lg border border-slate-200 bg-white p-3 text-sm">
           <h2 className="text-sm font-bold text-slate-900">Export</h2>
+          <p className="mt-1 text-slate-600">
+            To read or keep your practices, use the{" "}
+            <Link className="font-semibold text-gl-blue underline" href={`/coach/log?track=${trackId}`}>
+              practice log
+            </Link>
+            . It downloads as a spreadsheet.
+          </p>
           {user.role === "admin" ? (
             <>
-              <p className="mt-1 text-slate-600">
-                Planning export (working copies with private notes) in this same format. It is not an image of the public schedule — published backups are kept on the Backups page. Keep it private.
+              <p className="mt-2 text-slate-600">
+                A full export is a file in this same format, with drafts and private notes, that can be imported again. Keep it private. Backups of the public schedule are on the Backups page.
               </p>
               <a className="mt-2 block font-semibold text-gl-blue underline" href={`/api/admin/export?track=${trackId}`}>
                 Download {track?.name} (importable into any track)
@@ -445,7 +399,7 @@ export function ImportPage() {
               </a>
             </>
           ) : (
-            <p className="mt-1 text-slate-600">Administrators can download a full export.</p>
+            <p className="mt-2 text-slate-600">Administrators can also download a full export that can be imported again.</p>
           )}
         </div>
       </aside>

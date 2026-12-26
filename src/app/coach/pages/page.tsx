@@ -9,5 +9,5 @@ export const metadata = { title: "Pages" };
 export default async function Page({ searchParams }: { searchParams: Promise<{ page?: string | string[] }> }) {
   await requireCoachPage();
   const { page } = await searchParams;
-  return <PagesPage sections={await listSections()} initialPage={HUB_PAGES.includes(page as HubPage) ? (page as HubPage) : "guide"} />;
+  return <PagesPage sections={await listSections()} initialPage={HUB_PAGES.includes(page as HubPage) ? (page as HubPage) : HUB_PAGES[0]} />;
 }

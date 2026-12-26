@@ -170,7 +170,7 @@ export function TrashPage({ seasonId, seasonName, trackId, trackName, trash }: {
       ) : null}
 
       <SimpleList title="Phases" items={trash.phases.map((p) => ({ id: p.id, label: `${p.name} (${formatDateMedium(p.startDate)} – ${formatDateMedium(p.endDate)}) · ${p.trackName}`, at: p.deletedAt }))} sel={sel} toggle={toggle} fmt={fmt} onRestore={(id) => void restore({ phases: [id] })} busy={busy} />
-      <SimpleList title="Drills" items={trash.drills.map((d) => ({ id: d.id, label: `${d.title} · ${d.trackName ? `${d.trackName} only` : "shared library"}`, at: d.deletedAt }))} sel={sel} toggle={toggle} fmt={fmt} onRestore={(id) => void restore({ drills: [id] })} busy={busy} />
+      <SimpleList title="Exercises from the library" items={trash.drills.map((d) => ({ id: d.id, label: `${d.title} · ${d.trackName ? `${d.trackName} only` : "shared library"}`, at: d.deletedAt }))} sel={sel} toggle={toggle} fmt={fmt} onRestore={(id) => void restore({ drills: [id] })} busy={busy} />
       <SimpleList title="Templates" items={trash.templates.map((d) => ({ id: d.id, label: `${d.name} · ${d.trackName ? `${d.trackName} only` : "shared"}`, at: d.deletedAt }))} sel={sel} toggle={toggle} fmt={fmt} onRestore={(id) => void restore({ templates: [id] })} busy={busy} />
       <SimpleList title="Removed tracks" items={trash.tracks.map((t) => ({ id: t.id, label: `${t.name} (${t.events} events)`, at: t.deletedAt }))} sel={sel} toggle={toggle} fmt={fmt} onRestore={(id) => void restore({ tracks: [id] })} busy={busy} />
 

@@ -50,7 +50,7 @@ describe("cancel and shift plans forward", () => {
     expect(pv.days.find((d) => d.rowId === p2.id)?.kept).toBe(true);
     expect(pv.chain).toEqual([p0.id, p1.id, p3.id]);
     expect(pv.days[0].plan.title).toBe("Plan B");
-    expect(pv.days[0].plan.drills).toBeGreaterThan(0);
+    expect(pv.days[0].plan.mix.map((m) => [m.theme.name, m.count])).toEqual([["Warm-up", 1], ["Footwork and distance", 1], ["Blade work", 3], ["Bouting and competition", 3], ["Cool-down", 1]]);
   });
 
   it("moves plans forward, drops the chosen plan, keeps day details, and publishes in one step", async () => {

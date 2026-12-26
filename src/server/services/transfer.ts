@@ -3,16 +3,17 @@ import { inferPhaseKind } from "@/lib/phases";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, type Tx } from "@/server/db";
 import { clearBatches, eventRevisions, events, locations, logicalEvents, media, phases, seasons, templates, tracks, users } from "@/server/db/schema";
-import { importFileSchema, IMPORT_FORMAT, IMPORT_VERSION, PLANNING_EXPORT_VERSION, type ImportBlock, type ImportFile } from "@/lib/importFormat";
+import { importFileSchema, IMPORT_FORMAT, IMPORT_VERSION, PLANNING_EXPORT_VERSION, type ImportBlock, type ImportExercise, type ImportFile, type ImportTheme } from "@/lib/importFormat";
 import { drillInputSchema, eventDocSchema, templateInputSchema, type Block, type EventDoc } from "@/lib/schemas";
+import { emptyBlock, typeForTheme } from "@/lib/exercises";
 import { sequenceBlocks } from "@/lib/sequencing";
-import { analyzePractice, summarizeIssues } from "@/lib/timeline";
 import { blockFromDrill, type LibraryDrill } from "@/lib/drills";
 import { addMinutesToTime, minutesBetween } from "@/lib/dates";
 import { newBlockId } from "@/lib/practice";
 import { PLAN_KINDS, DEFAULT_PRACTICE_MINUTES } from "@/lib/constants";
 import { WEAPONS, type Weapon } from "@/lib/weapons";
-import { slugify, type Curriculum } from "@/lib/curriculum";
+import { safeUrl } from "@/lib/text";
+import { findTheme, indexCurriculum, slugify, type Curriculum } from "@/lib/curriculum";
 import type { EventKind } from "@/lib/constants";
 import type { SessionUser } from "@/server/auth/sessions";
 import { createEventTx, isUuid, listTrackEvents, rowToDoc, saveEventTx } from "./events";
@@ -117,6 +118,7 @@ function drillInputFromImport(d: NonNullable<ImportFile["drills"]>[number], extr
       variations: { beginner: "", experienced: "", easier: "", harder: "", ...(d.variations ?? {}) },
       sets: d.sets ?? "",
       reps: d.reps ?? "",
+      repsNote: d.repsNote ?? "",
       work: d.work ?? "",
       rest: d.rest ?? "",
       links: d.links ?? [],
@@ -264,6 +266,7 @@ function buildBlocks(input: ImportBlock[] | undefined, drillsByKey: Map<string, 
       variations: { beginner: "", experienced: "", easier: "", harder: "", ...(base?.variations ?? {}), ...(b.variations ?? {}) },
       sets: pick(b.sets, base?.sets ?? ""),
       reps: pick(b.reps, base?.reps ?? ""),
+      repsNote: pick(b.repsNote, base?.repsNote ?? ""),
       work: pick(b.work, base?.work ?? ""),
       rest: pick(b.rest, base?.rest ?? ""),
       links: pick(b.links, base?.links ?? []),
@@ -275,6 +278,50 @@ function buildBlocks(input: ImportBlock[] | undefined, drillsByKey: Map<string, 
       done: null,
     } satisfies Block;
   });
+}
+
+/** The simple form: a list of exercises, in order. */
+function blocksFromExercises(list: readonly ImportExercise[], curriculum: Curriculum, warnings: string[], where: string): Block[] {
+  return list.map((e, i) => {
+    const found = e.theme ? findTheme(curriculum, e.theme, e.subcategory, e.weapons) : null;
+    // A theme that belongs to one weapon says who the exercise is for.
+    const weapons = e.weapons?.length ? e.weapons : found && found.theme.weapon !== "all" ? [found.theme.weapon] : [];
+    const everyone = weapons.length === 0 || new Set(weapons).size === WEAPONS.length;
+    const video = e.video?.trim() ? safeUrl(e.video) : null;
+    if (e.video?.trim() && !video) warnings.push(`${where}, “${e.name}”: the video link isn't a web address, so it was left out.`);
+    return emptyBlock({
+      start: i,
+      scope: everyone ? "shared" : "weapon",
+      weapons: everyone ? [] : [...weapons],
+      category: typeForTheme(found?.theme.key, found?.theme.weapon),
+      title: e.name.trim(),
+      summary: e.description?.trim() ?? "",
+      sets: e.sets?.trim() ?? "",
+      reps: e.reps?.trim() ?? "",
+      repsNote: e.repsNote?.trim() ?? "",
+      links: video ? [{ label: "", url: video }] : [],
+      privateNotes: e.privateNotes ?? "",
+      themeId: found?.theme.id ?? null,
+      categoryId: found?.category?.id ?? null,
+    });
+  });
+}
+
+/** Themes and subcategories the exercises name that the site doesn't have yet. */
+function themesToAdd(list: readonly ImportExercise[], curriculum: Curriculum): ImportTheme[] {
+  const add = new Map<string, ImportTheme>();
+  for (const e of list) {
+    if (!e.theme?.trim()) continue;
+    const found = findTheme(curriculum, e.theme, e.subcategory, e.weapons);
+    if (found && (found.category || !e.subcategory?.trim())) continue;
+    const target = found ? { key: found.theme.key, weapon: found.theme.weapon, name: found.theme.name } : { key: slugify(e.theme), weapon: "all" as const, name: e.theme.trim() };
+    const id = `${target.weapon}:${target.key}`;
+    const entry = add.get(id) ?? { ...target, categories: [] };
+    add.set(id, entry);
+    const sub = e.subcategory?.trim();
+    if (sub && !entry.categories!.some((c) => slugify(c.name) === slugify(sub))) entry.categories!.push({ name: sub });
+  }
+  return [...add.values()];
 }
 
 function resolveLocation(name: string | undefined, list: Array<{ id: string; name: string; shortName: string }>) {
@@ -378,7 +425,16 @@ async function importTx(tx: Tx, actor: SessionUser, file: ImportFile, report: Im
       report.warnings.push(`Picture “${f.name}” was not stored: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  const rctx: ResourceCtx = { curriculum: await getCurriculum(tx), ...(await loadImages(tx, file, uploaded)), report };
+  let curriculum = await getCurriculum(tx);
+  const saved = [...(file.events ?? []).filter((e) => !pastLocked || e.date >= today), ...(file.templates ?? [])];
+  const added = themesToAdd(saved.flatMap((x) => x.exercises ?? []), curriculum);
+  if (added.length) {
+    const r = await upsertThemesFromImport(tx, added);
+    report.counts.themes.created += r.created;
+    report.curriculumChanges.push(...r.lines);
+    curriculum = await getCurriculum(tx);
+  }
+  const rctx: ResourceCtx = { curriculum, ...(await loadImages(tx, file, uploaded)), report };
 
   // ---- Locations (shared). Reused when they match; changes only with the explicit shared choice.
   const locs = await listLocations({ includeArchived: true }, tx);
@@ -470,7 +526,7 @@ async function importTx(tx: Tx, actor: SessionUser, file: ImportFile, report: Im
   for (const t of visibleTemplates) if (t.externalRef) templatesByKey.set(t.externalRef, { doc: t.doc as Partial<EventDoc>, name: t.name });
   for (const t of tLocal.values()) templatesByKey.set(t.externalRef!, { doc: t.doc as Partial<EventDoc>, name: t.name });
   for (const t of file.templates ?? []) {
-    const blocks = buildBlocks(t.blocks, drillsByKey, report.warnings, `Template “${t.name}”`, rctx);
+    const blocks = t.exercises ? blocksFromExercises(t.exercises, curriculum, report.warnings, `Template “${t.name}”`) : buildBlocks(t.blocks, drillsByKey, report.warnings, `Template “${t.name}”`, rctx);
     const loc = resolveLocation(t.location, locs);
     const docInput = {
       kind: "practice" as const,
@@ -580,7 +636,11 @@ async function importTx(tx: Tx, actor: SessionUser, file: ImportFile, report: Im
       report.skippedPast++;
       continue;
     }
-    const blocks = e.blocks ? buildBlocks(e.blocks, drillsByKey, report.warnings, where, rctx) : (tpl?.doc.blocks ?? []).map((b) => ({ ...b, id: newBlockId() }));
+    const blocks = e.exercises
+      ? blocksFromExercises(e.exercises, curriculum, report.warnings, where)
+      : e.blocks
+        ? buildBlocks(e.blocks, drillsByKey, report.warnings, where, rctx)
+        : (tpl?.doc.blocks ?? []).map((b) => ({ ...b, id: newBlockId() }));
     const start = e.start !== undefined ? e.start : tpl?.doc.startTime ?? (isPlan ? settings.defaultPracticeStart : null);
     const target = e.targetMinutes ?? tpl?.doc.targetMinutes ?? (isPlan ? settings.defaultPracticeMinutes : DEFAULT_PRACTICE_MINUTES);
     const end = e.end !== undefined ? e.end : start && isPlan ? addMinutesToTime(start, target) : tpl?.doc.endTime ?? null;
@@ -627,11 +687,6 @@ async function importTx(tx: Tx, actor: SessionUser, file: ImportFile, report: Im
     if (!doc.success) {
       report.errors.push(`${where}: ${doc.error.issues[0]?.path.join(".")}: ${doc.error.issues[0]?.message}`);
       continue;
-    }
-    if (isPlan && doc.data.blocks.length) {
-      for (const issue of summarizeIssues(analyzePractice(doc.data.blocks, doc.data.targetMinutes)).slice(0, 4)) {
-        report.warnings.push(`${where}: ${issue.message}${issue.weapons.length < 3 ? ` (${issue.weapons.join(", ")})` : ""}`);
-      }
     }
     const existing = e.key ? await findEventByKey(tx, track.id, e.key) : null;
     if (existing && pastLocked && isProtected(existing, today)) {
@@ -838,6 +893,8 @@ export async function exportAll(opts: { trackId?: string | null } = {}) {
   const allDrills = await listDrills({});
   const local = primary ? await listDrills({ trackId: primary.t.id }) : allDrills;
   const drillKey = (id: string) => local.find((d) => d.id === id)?.externalRef ?? allDrills.find((d) => d.id === id)?.externalRef ?? id;
+  const curriculum = await getCurriculum(db);
+  const asBlock = (b: Block) => exportBlock(b, drillKey, curriculum);
   const trackPhases = async (trackId: string) =>
     (await db.select().from(phases).where(and(eq(phases.trackId, trackId), isNull(phases.deletedAt))).orderBy(asc(phases.startDate))).map((p) => ({
       name: p.name,
@@ -872,7 +929,7 @@ export async function exportAll(opts: { trackId?: string | null } = {}) {
       links: e.links,
       privateNotes: e.privateNotes,
       completedNotes: e.completedNotes,
-      blocks: e.blocks.map((b) => exportBlock(b, drillKey)),
+      blocks: e.blocks.map(asBlock),
       publication: e.publication,
       publishedAt: e.publishedAt,
       isDemo: e.isDemo,
@@ -914,6 +971,7 @@ export async function exportAll(opts: { trackId?: string | null } = {}) {
       coachNotes: d.coachNotes,
       trackOnly: !!d.trackId,
       ...d.details,
+      ...themeRef(d.details, curriculum),
     })),
     templates: tpls.map((t) => ({
       key: t.externalRef ?? t.id,
@@ -934,14 +992,22 @@ export async function exportAll(opts: { trackId?: string | null } = {}) {
       levelNotes: t.doc.levelNotes,
       privateNotes: t.doc.privateNotes,
       trackOnly: !!t.trackId,
-      blocks: t.doc.blocks.map((b) => exportBlock(b, drillKey)),
+      blocks: t.doc.blocks.map(asBlock),
     })),
     seasons: primary ? [{ name: primary.s.name, startDate: primary.s.startDate, endDate: primary.s.endDate, phases: await trackPhases(primary.t.id) }] : [],
     events: primary ? await trackEvents(primary.t.id) : [],
   };
 }
 
-function exportBlock(b: Block, drillKey: (id: string) => string) {
+/** Theme and subcategory by key, the way an import reads them. */
+function themeRef(b: { themeId: string | null; categoryId: string | null }, curriculum: Curriculum) {
+  const idx = indexCurriculum(curriculum);
+  const theme = idx.theme(b.themeId);
+  const category = idx.category(b.categoryId);
+  return theme ? { curriculum: { theme: theme.key, ...(category?.themeId === theme.id ? { category: category.key } : {}) } } : {};
+}
+
+function exportBlock(b: Block, drillKey: (id: string) => string, curriculum: Curriculum) {
   return {
     ...(b.scope === "shared" ? { lane: "shared" } : b.weapons.length === 1 ? { lane: b.weapons[0] } : { lanes: b.weapons }),
     start: b.start,
@@ -965,8 +1031,12 @@ function exportBlock(b: Block, drillKey: (id: string) => string) {
     variations: b.variations,
     sets: b.sets,
     reps: b.reps,
+    repsNote: b.repsNote,
     work: b.work,
     rest: b.rest,
     links: b.links,
+    summary: b.summary,
+    diagram: b.diagram,
+    ...themeRef(b, curriculum),
   };
 }

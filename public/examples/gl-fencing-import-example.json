@@ -1,324 +1,56 @@
 {
   "format": "gl-fencing-plan",
   "version": 1,
-  "drills": [
-    {
-      "key": "example-footwork-ladder",
-      "title": "EXAMPLE – Footwork ladder",
-      "weapons": [],
-      "category": "footwork",
-      "skills": [
-        "footwork",
-        "distance"
-      ],
-      "level": "all",
-      "durationMin": 20,
-      "objective": "Rhythm changes and a balanced recovery from the lunge.",
-      "steps": [
-        "2 advances, 1 retreat (x6)",
-        "Advance-lunge-recover (x8)",
-        "Slow, slow, QUICK advance (x6)"
-      ],
-      "cues": [
-        "Push from the back leg",
-        "Recover to en garde"
-      ],
-      "variations": {
-        "beginner": "Steady tempo only",
-        "experienced": "Add balestra"
-      },
-      "curriculum": "Footwork and distance / Rhythm and tempo changes",
-      "summary": "Change rhythm, lunge, recover to en garde.",
-      "sets": "3",
-      "reps": "6 each pattern",
-      "work": "40 s",
-      "rest": "20 s",
-      "diagram": "adv  adv  ret  LUNGE  recover\n >    >    <    >>>     <<"
-    },
-    {
-      "key": "example-foil-parry4",
-      "title": "EXAMPLE – Parry 4 riposte",
-      "weapons": [
-        "foil"
-      ],
-      "category": "technical",
-      "skills": [
-        "parry-riposte"
-      ],
-      "level": "beginner",
-      "durationMin": 25,
-      "equipment": [
-        "Masks",
-        "Foils"
-      ],
-      "objective": "Small parry, immediate riposte.",
-      "steps": [
-        "Partner extends to the inside line",
-        "Parry 4 with the fingers",
-        "Riposte direct"
-      ],
-      "partnerRoles": "Attacker feeds honest attacks; switch every 5.",
-      "cues": [
-        "Small parry",
-        "Don't pull back"
-      ],
-      "successCriteria": "8 of 10 clean ripostes.",
-      "variations": {
-        "beginner": "Stationary",
-        "experienced": "Attacker may disengage",
-        "easier": "Shorter distance",
-        "harder": "Retreat then riposte with a lunge"
-      },
-      "links": [
-        {
-          "label": "YouTube search",
-          "url": "https://www.youtube.com/results?search_query=foil+parry+4+riposte"
-        }
-      ],
-      "curriculum": {
-        "theme": "Beats, parries and ripostes",
-        "category": "Parry–riposte"
-      },
-      "summary": "Parry 4 on the attack, riposte straight to the chest.",
-      "sets": "3",
-      "reps": "5 each side"
-    },
-    {
-      "key": "example-epee-point-control",
-      "title": "EXAMPLE – Point-control ladder",
-      "weapons": [
-        "epee"
-      ],
-      "category": "technical",
-      "skills": [
-        "point control"
-      ],
-      "level": "all",
-      "durationMin": 25,
-      "steps": [
-        "10 hits stationary",
-        "Advance then extend",
-        "Advance-lunge"
-      ],
-      "cues": [
-        "Point leads",
-        "Fingers, not shoulder"
-      ],
-      "curriculum": "Distance and the advanced target",
-      "summary": "Hit hand, forearm, shoulder in order from a safe measure.",
-      "sets": "4",
-      "reps": "3 touches",
-      "rest": "20 s"
-    }
-  ],
-  "seasons": [
-    {
-      "name": "EXAMPLE Season",
-      "startDate": "2026-12-07",
-      "endDate": "2027-02-28",
-      "phases": [
-        {
-          "name": "EXAMPLE Winter recess",
-          "startDate": "2026-12-24",
-          "endDate": "2027-01-01",
-          "kind": "break",
-          "focus": "No practice — school closed."
-        }
-      ]
-    }
-  ],
   "events": [
     {
-      "key": "example-2026-12-07-practice",
+      "key": "example-2027-02-01-practice",
       "kind": "practice",
-      "date": "2026-12-07",
-      "start": "15:30",
-      "end": "18:00",
+      "date": "2027-02-01",
+      "start": "17:30",
+      "end": "20:00",
       "location": "CMS Gold Gym",
-      "title": "EXAMPLE – Practice",
-      "theme": "Distance and parry-riposte",
-      "intensity": 3,
-      "objectives": [
-        "Hold distance",
-        "Small parries"
-      ],
-      "announcement": "Example: bring a water bottle.",
-      "coaches": {
-        "shared": "Coach A",
-        "foil": "Coach A",
-        "epee": "Coach B",
-        "saber": "Coach C"
-      },
-      "blocks": [
-        {
-          "lane": "shared",
-          "duration": 15,
-          "title": "Dynamic warm-up",
-          "category": "warmup"
-        },
-        {
-          "lane": "shared",
-          "duration": 20,
-          "drill": "example-footwork-ladder"
-        },
-        {
-          "lane": "foil",
-          "duration": 25,
-          "drill": "example-foil-parry4"
-        },
-        {
-          "lane": "epee",
-          "duration": 25,
-          "drill": "example-epee-point-control"
-        },
-        {
-          "lane": "saber",
-          "duration": 25,
-          "title": "Parry 5 – head riposte",
-          "category": "technical",
-          "cues": [
-            "Blade above the head"
-          ]
-        },
-        {
-          "lane": "foil",
-          "duration": 15,
-          "title": "Right-of-way phrases",
-          "category": "tactical"
-        },
-        {
-          "lane": "epee",
-          "duration": 15,
-          "title": "Counter-attack to the wrist",
-          "category": "tactical"
-        },
-        {
-          "lane": "saber",
-          "duration": 15,
-          "title": "Attack in preparation",
-          "category": "tactical"
-        },
-        {
-          "lane": "shared",
-          "duration": 10,
-          "title": "Water break",
-          "category": "break"
-        },
-        {
-          "lane": "foil",
-          "duration": 50,
-          "title": "Foil bouting",
-          "category": "bouting"
-        },
-        {
-          "lane": "epee",
-          "duration": 50,
-          "title": "Épée bouting",
-          "category": "bouting"
-        },
-        {
-          "lane": "saber",
-          "duration": 50,
-          "title": "Saber bouting",
-          "category": "bouting"
-        },
-        {
-          "lane": "shared",
-          "duration": 10,
-          "title": "Closing circle",
-          "category": "closing"
-        },
-        {
-          "lane": "shared",
-          "duration": 5,
-          "title": "Equipment return",
-          "category": "equipment"
-        }
+      "title": "EXAMPLE – Distance and parry-riposte",
+      "announcement": "Example: bring a water bottle and your mask.",
+      "exercises": [
+        { "theme": "Warm-up", "subcategory": "General warm-up", "name": "Jog and side shuffle", "sets": 2, "reps": 1, "repsNote": "1 rep = up and down the gym once" },
+        { "theme": "Warm-up", "subcategory": "Dynamic mobility", "name": "Leg swings", "description": "Front to back, then side to side.", "sets": 2, "reps": 10, "repsNote": "each leg" },
+        { "theme": "Footwork and distance", "subcategory": "Rhythm and tempo changes", "name": "Partner mirror", "description": "One leads, one keeps the distance.", "sets": 3, "reps": 2, "repsNote": "1 rep = the width of the gym, once for each partner" },
+        { "theme": "Footwork and distance", "subcategory": "Lunge and recovery", "name": "Lunge and recover", "sets": 3, "reps": 8 },
+        { "theme": "Blade work", "subcategory": "Parry and riposte", "name": "Parry 4, direct riposte", "description": "Small parry, point straight to the target.", "sets": 3, "reps": 10, "repsNote": "then switch partners", "weapons": ["foil"] },
+        { "theme": "Blade work", "subcategory": "Parry and riposte", "name": "Counter-6, riposte to the wrist", "sets": 3, "reps": 10, "repsNote": "then switch partners", "weapons": ["epee"] },
+        { "theme": "Blade work", "subcategory": "Parry and riposte", "name": "Parry 5, cut to the flank", "sets": 3, "reps": 10, "repsNote": "then switch partners", "weapons": ["saber"] },
+        { "theme": "Bouting and competition", "subcategory": "Practice bouts", "name": "Pool bouts to 5", "description": "Ripostes count double.", "reps": "6 bouts" },
+        { "theme": "Injury prevention", "subcategory": "Ankles and feet", "name": "One-leg heel raise", "description": "Slow on the way down.", "sets": 2, "reps": 12, "repsNote": "each leg" },
+        { "theme": "Cool-down", "subcategory": "Stretching", "name": "Hip and calf stretch", "sets": 1, "reps": "30 sec", "repsNote": "each side" }
       ]
     },
     {
-      "key": "example-2026-12-14-practice",
+      "key": "example-2027-02-02-practice",
       "kind": "practice",
-      "date": "2026-12-14",
-      "title": "EXAMPLE – Practice (progression)",
-      "theme": "Parry-riposte progression",
-      "intensity": 4,
-      "blocks": [
-        {
-          "lane": "shared",
-          "duration": 15,
-          "title": "Dynamic warm-up",
-          "category": "warmup"
-        },
-        {
-          "lane": "shared",
-          "duration": 20,
-          "drill": "example-footwork-ladder",
-          "notes": "Week 2: faster calls."
-        },
-        {
-          "lane": "foil",
-          "duration": 40,
-          "drill": "example-foil-parry4",
-          "variations": {
-            "beginner": "Add a step-lunge",
-            "experienced": "Defender answers disengages with counter-6"
-          }
-        },
-        {
-          "lane": "epee",
-          "duration": 40,
-          "drill": "example-epee-point-control"
-        },
-        {
-          "lane": "saber",
-          "duration": 40,
-          "title": "Attack in preparation",
-          "category": "tactical"
-        },
-        {
-          "lane": "shared",
-          "duration": 10,
-          "title": "Water break",
-          "category": "break"
-        },
-        {
-          "lanes": [
-            "foil",
-            "epee",
-            "saber"
-          ],
-          "duration": 50,
-          "title": "Pool bouts in weapon groups",
-          "category": "bouting"
-        },
-        {
-          "lane": "shared",
-          "duration": 15,
-          "title": "Closing circle and equipment",
-          "category": "closing"
-        }
-      ],
-      "anchor": true
+      "date": "2027-02-02",
+      "start": "17:30",
+      "end": "20:00",
+      "location": "CMS Gold Gym",
+      "title": "EXAMPLE – Second intention",
+      "privateNotes": "Example private note: only coaches see this.",
+      "exercises": [
+        { "theme": "Warm-up", "name": "Jump rope", "sets": 3, "reps": "1 min" },
+        { "theme": "Tactics and decisions", "subcategory": "Second intention", "name": "Show it, draw it, hit it", "description": "Give an attack you expect to be parried, then score on the counter-riposte.", "sets": 4, "reps": "5 touches" },
+        { "theme": "Bouting and competition", "subcategory": "Meet preparation", "name": "Bouts from 3–4 down", "description": "One minute on the clock.", "reps": "4 bouts" },
+        { "theme": "Injury prevention", "subcategory": "Core and back", "name": "Side plank", "sets": 2, "reps": "20 sec", "repsNote": "each side" }
+      ]
     },
     {
-      "key": "example-2026-12-16-meet",
+      "key": "example-2027-02-03-meet",
       "kind": "meet",
-      "date": "2026-12-16",
+      "date": "2027-02-03",
       "start": "16:00",
       "end": "19:00",
       "title": "EXAMPLE – Meet at Example HS",
       "location": "Example High School, 1 Example Rd",
       "confirmation": "tentative",
-      "intensity": 5,
       "announcement": "Example: full uniform and body cords.",
-      "meet": {
-        "opponent": "Example HS",
-        "homeAway": "away",
-        "reportTime": "14:30",
-        "busDepart": "14:45",
-        "busReturn": "19:30"
-      }
+      "meet": { "opponent": "Example HS", "homeAway": "away", "reportTime": "14:30", "busDepart": "14:45", "busReturn": "19:30" }
     }
   ]
 }

@@ -66,7 +66,7 @@ export function TracksPage({ seasonId, seasonName, tracks, currentTrackId, backu
     <div className="space-y-4">
       <h1 className="text-xl font-bold text-slate-900">Planning tracks — {seasonName}</h1>
       <p className="text-sm text-slate-600">
-        Each track is a complete, separately editable plan for the season (events, practice blocks, notes, phases and track-only drills). Tracks are shared by all coaches;
+        Each track is a complete, separately editable plan for the season (events, exercises, notes, breaks and exercises saved for this track only). Tracks are shared by all coaches;
         which one you are editing is specific to this browser tab. Nothing here changes the public schedule — publishing is always a separate, reviewed step.
       </p>
       {error ? <Notice tone="error">{error}</Notice> : null}
@@ -81,7 +81,7 @@ export function TracksPage({ seasonId, seasonName, tracks, currentTrackId, backu
           <legend className="sr-only">Start from</legend>
           {(
             [
-              ["duplicate", "Duplicate a track (faithful copy: notes, assignments, canceled/tentative states, phases, track-only drills)"],
+              ["duplicate", "Duplicate a track (a full copy: notes, canceled and tentative states, breaks, exercises saved for this track only)"],
               ["published", "Copy the currently published schedule (only what students can see — no private notes)"],
               ["empty", "Empty track"],
               ["backup", "Load a saved public backup as a draft track"],

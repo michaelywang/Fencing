@@ -48,7 +48,7 @@ export function BackupsPage({ seasonId, seasonName, slots, trackId }: { seasonId
       <h1 className="text-xl font-bold text-slate-900">Published backups — {seasonName}</h1>
       <p className="text-sm text-slate-600">
         Up to three saved copies of the <strong>public</strong> schedule, besides what is live now. A backup is taken automatically before clearing the public schedule or replacing
-        it from a track. Backups contain only what students saw (never private notes) and keep working even after Trash is emptied or venues and drills change.
+        it from a track. Backups contain only what students saw (never private notes) and keep working even after Trash is emptied or venues and library exercises change.
       </p>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <ul className="grid gap-3 lg:grid-cols-3">

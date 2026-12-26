@@ -49,8 +49,7 @@ test("Track B is a faithful duplicate; two tabs stay on their own tracks; B's ed
   // Edit in B (tab 2) …
   await tab2.getByRole("button", { name: /A theme/ }).first().click();
   const panel = tab2.getByRole("complementary", { name: "Event details" });
-  await panel.getByRole("tab", { name: "Details" }).click();
-  await panel.getByLabel("Theme").fill("B theme");
+  await panel.getByLabel("Focus").fill("B theme");
   await expect(panel.getByText(/Saved/)).toBeVisible({ timeout: 15_000 });
 
   // … tab 1 still shows Track A (also after reload), and students still see A.
@@ -91,8 +90,7 @@ test("switching tracks saves pending edits first and opens the same event in the
   const bRow = (await apiCall<{ id: string | null }>(page, `/api/events/${aRow}/variant?track=${B}`)).data.id!;
   await page.goto(`/coach/e/${bRow}`); // no track in the URL …
   await expect(page).toHaveURL(new RegExp(`track=${B}`)); // … the event's own track is added
-  await page.getByRole("tab", { name: "Details" }).click();
-  await page.getByLabel("Theme").fill("B typed just before switching");
+  await page.getByLabel("Focus").fill("B typed just before switching");
   await page.getByLabel("Planning track").selectOption(A); // flushes the pending autosave, then switches
   await expect(page).toHaveURL(new RegExp(`/coach/e/${aRow}\\?track=${A}`));
   await expect(editingLabel(page)).toHaveText("Editing Track A");
@@ -116,8 +114,7 @@ test("snow day: a quick logistics update publishes only the new time with a noti
   const ctx = await adminContext(browser);
   const page = await ctx.newPage();
   await page.goto(`/coach/e/${aRow}?track=${A}`);
-  await page.getByRole("tab", { name: "Details" }).click();
-  await page.getByLabel("Theme").fill(`Unfinished idea ${SECRET}`);
+  await page.getByLabel("Focus").fill(`Unfinished idea ${SECRET}`);
   await expect(page.getByText(/Saved/)).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "More ▾" }).click();
   await page.getByRole("menuitem", { name: /Quick logistics update/ }).click();
@@ -193,7 +190,7 @@ for (const [name, device] of Object.entries(SIZES)) {
   test(`${name}: track bar and the new coach pages fit the screen`, async ({ browser }) => {
     const ctx = await browser.newContext({ ...device, storageState: "tests/e2e/.artifacts/admin-state.json" });
     const page = await ctx.newPage();
-    for (const path of ["tracks", "publish", "backups", "trash", "calendar", "import"]) {
+    for (const path of ["tracks", "publish", "backups", "trash", "calendar", "season", "drills", "templates", "log", "import"]) {
       await page.goto(`/coach/${path}?track=${B}`);
       await expect(editingLabel(page)).toHaveText("Editing Track B");
       await expect(page.getByLabel("Planning track")).toBeVisible();

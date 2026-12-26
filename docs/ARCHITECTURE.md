@@ -14,41 +14,46 @@ One deployable web application (no microservices) backed by one PostgreSQL datab
 | Auth | Built in (Node `crypto`) | Email + password, no third-party identity provider (see Security) |
 | Tests | Vitest (unit + integration on real Postgres), Playwright (end-to-end) | |
 
-No paid or commercially licensed component is used. Calendar views are purpose-built (the free tier of FullCalendar would only have covered the month grid, and the dense weapon cards, parallel week layout and practice views are custom anyway). All dependencies are MIT/Apache/ISC licensed.
+No paid or commercially licensed component is used. Calendar views are purpose-built (the free tier of FullCalendar would only have covered the month grid, and the week cards, theme colors and practice pages are custom anyway). All dependencies are MIT/Apache/ISC licensed.
 
 ## Source layout
 
 ```
 src/
   app/                     Next.js routes
-    (public)/              public read-only site: /, /news, /schedule, /roster, /results, /learn, /guide, /life, /week, /month, /e/[id], /season, /subscribe
+    (public)/              public read-only site: /, /news, /schedule, /practices, /e/[id], /week, /month, /season, /roster, /results,
+                           /injury-care, /injury-care/recover, /resources, /learn, /guide, /life, /subscribe
     coach/                 coach workspace (requires sign-in)
     api/                   JSON API (coach + admin + public feed + health)
     login, setup, invite/[token], reset/[token], forgot, recover
-  components/              UI (calendar, plan views, editor, coach pages)
-  components/hub, components/diagrams   Team Hub cards; every drawing is original SVG in code
+  components/
+    plan/                  a practice as students see it: color bar, themes, exercises with sets and reps, roll-ups
+    editor/, curriculum/   the practice editor; picking and making themes
+    calendar/, public/     week, month and season views; public navigation and cards
+    care/                  Injury Care: body map, prevention sections, recovery plans
+    hub/, diagrams/        Team Hub cards; every drawing is original SVG in code
+    coach/                 the coach pages
   lib/                     pure, framework-free domain code (shared by server and browser)
-    hub/                   Team Hub rules: posts, results, roster upload, page sections, links, schedule-change news
-    meets.ts               public meet titles and times, "Needs attention" checks
-    timeline.ts            per-weapon timing analysis
-    sequencing.ts          auto start times for imports / "Pack timings"
-    schedule.ts            "practice at a glance" grid builder
+    exercises.ts           PRACTICES AS SETS AND REPS: short form of any practice, grouping, editing, roll-ups by theme and week
+    curriculum.ts          themes and subcategories: lookup, colors, matching by name
+    suggest.ts             exercise names offered while typing
+    practiceLog.ts, csv.ts the practice log and its spreadsheet
     projection.ts          PUBLIC PROJECTION (privacy boundary)
     schemas.ts             zod schemas for every document
+    hub/                   Team Hub rules: posts, results, roster upload, page sections, links, schedule-change news
+    meets.ts               public meet titles and times, "Needs attention" checks
     dates.ts               time-zone and DST-safe date math
-    curriculum.ts          themes/categories, drill-count roll-ups, levels, theme suggestions
-    planLayout.ts          student practice layout (together blocks vs. weapon squad windows)
     shift.ts               cancel-and-move helpers (which fields travel with a plan)
     competitionParse.ts    parser for the official DigitalSports/LeagueMinder pages
     appearance.ts          color presets → CSS variables
     icsFeed.ts             public calendar subscription (RFC 5545)
-    drillText.ts           workout-style dose wording, diagram snippets
-    importFormat.ts, ics.ts (import), drills.ts, prepare.ts, phases.ts, ...
+    importFormat.ts, aiPrompt.ts, sequencing.ts   the import format, its AI prompt, start times for older timed imports
+    timeline.ts, drills.ts, prepare.ts, phases.ts, ics.ts (import), ...
   server/                  server-only code
     db/                    Drizzle schema + connection pool
     auth/                  password hashing, sessions, rate limiting
-    services/              business logic (events, publishing, library, accounts, import/export, demo,
-                           curriculum, competitions (official schedule sync), shift, media)
+    services/              business logic (events, publishing, library, suggestions, curriculum, pages, accounts, import/export,
+                           demo, competitions (official schedule sync), shift, media)
     http.ts                route wrapper: authentication, authorization, CSRF, error mapping
 drizzle/                   SQL migrations (applied by scripts/migrate.mjs)
 tests/unit, tests/integration, tests/e2e
@@ -63,7 +68,7 @@ Route handlers are thin: they authenticate, parse the request, and call a servic
 | `posts` | Coach posts: from, section, linked event, links, response, outcome, urgent end, Home end date, status | `event_id` points at `logical_events.id`, the permanent public ID, so a post follows its event when it moves |
 | `event_results` | One row per event and team: score, bouts by weapon, or place and field size | Keyed by `logical_events.id` + team, **outside** the event document. Republishing from any track can't change it |
 | `roster_seasons`, `roster_fencers` | The roster of a season and whether it is published | Name, class year, weapons, team. Nothing else |
-| `page_sections` | Editable sections of Team Guide, Team Life, Learn Fencing, Resources and Home's quick links | `coach_note` is private. Starter text comes from migration `0005`, then coaches own it |
+| `page_sections` | Editable sections of Injury Care (`prevent`, `recover`), Resources, Team Guide, Team Life, Learn Fencing and Home's quick links | Text, links, videos and, on the Injury Care pages, `exercises` with sets and reps. `coach_note` is private. Starter text comes from migrations `0005` and `0007`, then coaches own it |
 
 - **Public reads** go through `services/publicHub.ts` only: explicit field lists, published rows only. Coach reads and writes live in `services/{posts,results,roster,pages}.ts` behind `apiRoute("coach", …)`.
 - **Dates decide where a post shows** (`lib/hub/posts.ts`, New Jersey time). Nothing runs on a timer: leaving Home, "Needs a response" and the urgent banner are worked out on each request.
@@ -72,29 +77,19 @@ Route handlers are thin: they authenticate, parse the request, and call a servic
 - **Links** are pages of this site or pass `safeUrl` (`lib/hub/links.ts`). **Videos** load from `www.youtube-nocookie.com` only after a tap; it is the only address in `frame-src` (`proxy.ts`).
 - **Ready for later:** the *From* group on posts is where sign-ins for captains or the Parents Committee would attach, and the initials tile on roster cards is where a photo would go.
 
-## Practice scheduling model
+## Practices: themes, exercises, sets and reps
 
-A practice is a list of **blocks**. Each block has:
+A practice is an ordered list of **exercises**. Each one has a name and, when wanted, a theme, a subcategory, one line of description, `sets`, `reps`, a footnote that says what one rep is (`repsNote`), who does it (everyone, or some weapons) and a video link.
 
-- `start`: elapsed minutes from the practice start (0 is the first minute)
-- `duration`: in minutes
-- `scope`: `shared` (everyone together) or `weapon` (a weapon group)
-- `weapons`: for weapon scope, which group(s) run it (usually one, e.g. `["foil"]`; `["foil","epee"]` is a joint group)
+An exercise is stored as a **block** of the event document (`blockSchema` in `lib/schemas.ts`), so copying, templates, history, publishing, backups and cancel-and-move work on it unchanged. `summary` holds the description, `themeId` and `categoryId` the theme and subcategory, and `start` the order (0, 1, 2 …). `duration` is always 1 and has no meaning here.
 
-Foil, épée and saber blocks that overlap in time **run in parallel**. Each weapon's session is the shared blocks plus that weapon's own blocks; durations are never summed across weapons. `lib/timeline.ts` analyzes each weapon separately:
+`lib/exercises.ts` turns the blocks of any view (working copy, public payload, template) into what people see:
 
-- **Overlaps**: two blocks in the same weapon's timeline intersect (a weapon block colliding with a shared block counts).
-- **Gaps**: minutes between 0 and the last block where nothing is scheduled.
-- **Total vs. target**: covered minutes (the union of intervals, so overlaps never double count) compared with the practice's `targetMinutes` (default 150).
-- **Overrun**: the timeline runs past the target end.
+- `toExercises` returns the exercises in order. `groupByTheme` puts them under their themes, in the order each theme first appears.
+- `rollUp` and `themesByWeek` add up exercises by theme, subcategory and week. This is the only counting method: one exercise counts once, exercises skipped in the log and canceled practices don't count. Home, the week, the season, *Practices* and the coach pages all use it.
+- An exercise without a theme is shown under the closest one for its block type (`themeOf`), or under *Other*.
 
-Blocks flagged **"Runs alongside"** (`allowOverlap`, e.g. individual lessons pulled out of bouting) are intentional exceptions. They are excluded from overlap and coverage checks. All findings are **warnings**: saving is never blocked, and publishing asks for an explicit "publish anyway".
-
-Because starts are elapsed minutes, changing the practice start time (e.g. 3:30 → 4:00) shifts every block automatically. Clock times shown in the UI are derived from the start time.
-
-Imports may omit `start`. `lib/sequencing.ts` processes blocks in order with one cursor per weapon: a shared block starts when every weapon is free and moves all cursors, and a weapon block follows that weapon's previous block. The editor's "Pack timings" uses the same algorithm.
-
-Unit tests cover a full 150-minute practice (shared frame plus parallel blocks, where a naive sum would give 330 minutes), plus gaps, overlaps, custom targets and joint-weapon blocks.
+**The older, timed format.** Practices written before December 2026 have minutes, steps, cues and parallel weapon lanes. They are shown in the same short form: the name without its `LABEL |` prefix, one sentence, sets and reps, one line for an exercise that was repeated per weapon, and no water breaks or setup. The short form is worked out on each view and the stored text is never rewritten. When a coach edits such a line, or chooses *simplify this practice*, it is saved in the new form, and History keeps the version before it. Until then coaches can open the whole text from the line in the editor. The practice log and the planning export hold it too.
 
 ## Seasons, planning tracks and logical events
 
@@ -164,9 +159,11 @@ Public pages are rendered per request (`dynamic = "force-dynamic"`, `Cache-Contr
 
 Events store a **local date**, **local wall-clock start/end times** and an **IANA time zone** (team default `America/New_York`). Moving or duplicating an event keeps "3:30 PM" as 3:30 PM across daylight-saving changes. The absolute instant is computed only when needed (`zonedTimeToUtc`). Tests cover both 2026–27 transitions, including the repeated and skipped hours.
 
-## Drill library and snapshots
+## Exercise library and suggestions
 
-Library drills live in `drills`. Inserting one into a practice **copies** its content into the block and records `source = { drillId, version }`. Later library edits never touch scheduled practices. The block editor can check for a newer library version and update only when the coach confirms. "Save as library drill" copies block content into a new drill; private block notes are only copied, into the drill's coach-only notes, when explicitly requested.
+Saved exercises live in `drills` (the table keeps its older name) and are shown under Coach → *Exercises*. Adding one to a practice **copies** it into the block and records `source = { drillId, version }`, so later library edits never touch a scheduled practice.
+
+`services/suggestions.ts` collects what the team already has: the exercises of the track's 30 practices closest to the date, the library, and the prevention exercises on the Injury Care page. `GET /api/exercises` serves it to coaches. `lib/suggest.ts` searches it while a name is typed, and picking one copies its theme, sets, reps and footnote.
 
 ## Security
 
@@ -181,9 +178,13 @@ Library drills live in `drills`. Inserting one into a practice **copies** its co
 - **XSS**: coach-written text is a small Markdown subset rendered to React elements. Raw HTML is never interpreted, and links are limited to http(s)/mailto. The server also strips HTML tags and control characters on save. Responses carry a nonce-based CSP (`src/proxy.ts`), `X-Frame-Options: DENY`, `nosniff`, and a strict referrer policy.
 - **Privacy**: public routes read only `public_events`, `public_phases`, public season fields, team settings, the (non-private) curriculum names/colors and pictures shown in published practices — never `events`, `tracks`, `phases`, backups, batches or sync internals. The calendar feed is built from the same public projections. Track names, descriptions, private/completed notes and backup labels are coach-only. Event IDs are random UUIDs; a draft's ID returns 404 publicly. Permanent purge and backup deletion are administrator-only; exports require an administrator and are sent with `no-store`. No secrets are in browser code.
 
-## Curriculum themes and roll-ups
+## Themes and subcategories
 
-`curriculum_themes` (weapon `all`/`foil`/`epee`/`saber`, key, name, description, color, order, archived) and `curriculum_categories` are **shared** across tracks; migration 0003 seeds a sample curriculum for every weapon. Blocks and drills carry optional `themeId`/`categoryId` (inside the event document / drill details, so they travel with copies, snapshots, track duplicates, exports and publication). Roll-ups are computed on the fly from the events being viewed (`computeTally`): one drill = one count, past = done unless logged skipped, future = planned, canceled practices excluded, all-weapon drills counted once in the overall view. Levels are thresholds on drills done per theme. Public pages compute the same roll-ups from published projections only. Archiving a theme hides it from pickers but keeps old references readable.
+`curriculum_themes` (weapon `all`/`foil`/`epee`/`saber`, key, name, description, color, order, archived) and `curriculum_categories` are **shared** across tracks. Migrations 0003 and 0007 add the starting list, and coaches change all of it under Coach → *Themes*. Blocks and library exercises hold only `themeId` and `categoryId`, so they travel with copies, templates, track duplicates and publication, and a renamed or recolored theme changes everywhere at once, in past practices too. Archiving a theme hides it from the pickers and keeps it readable where it is used. `POST /api/curriculum/order` stores the order. Public pages read names and colors only, and add them up from published practices.
+
+## Practice log
+
+`GET /api/practice-log?track=<id>` (coaches only, recorded in the audit log) downloads every practice of a planning track as a spreadsheet (CSV): one row per exercise in the short form, with the whole text of the older format in the last column. `&when=held` stops at today. `lib/practiceLog.ts` builds the rows, and `lib/csv.ts` quotes them and defuses cells that a spreadsheet would run as a formula. Coach → *Practice log* lists the same practices on a page.
 
 ## Official competition schedule sync
 
@@ -191,15 +192,15 @@ Library drills live in `drills`. Inserting one into a practice **copies** its co
 
 ## Cancel and move plans
 
-`services/shift.ts` previews and applies “cancel this practice and move the plans forward” in one transaction (season/track/row locks, optimistic versions, operation id). The chain is the canceled day plus the following practice/recovery days up to the day before the next meet or tournament (or a chosen date), minus kept days (anchors, pre-competition-looking days, logged days, and days the coach ticks). Only plan fields (`PLAN_FIELDS`: title, theme, intensity, target minutes, objectives, equipment, summaries, level notes, links, blocks) move; date, times, venue, coaches, announcement and notes stay with the day; per-drill logs are reset. The coach picks which plan drops out. Publishing options reuse the status-only cancellation path and the selected-events publisher. A stale preview (chain or versions changed) is refused with `409 shift_stale`.
+`services/shift.ts` previews and applies “cancel this practice and move the plans forward” in one transaction (season/track/row locks, optimistic versions, operation id). The chain is the canceled day plus the following practice/recovery days up to the day before the next meet or tournament (or a chosen date), minus kept days (anchors, pre-competition-looking days, logged days, and days the coach ticks). Only plan fields (`PLAN_FIELDS` in `lib/shift.ts`: the kind of day, title, theme line, exercises, links, and the extra fields of the older format) move; date, times, venue, coaches, announcement and notes stay with the day; *Done / Skipped* marks are reset. The coach picks which plan drops out. Publishing options reuse the status-only cancellation path and the selected-events publisher. A stale preview (chain or versions changed) is refused with `409 shift_stale`.
 
 ## Imports: date scope and replacement
 
-Imports default to `scope: "future"`: file events before today are skipped and past or logged track events are never changed (`keptPast`). `replace: true` moves the track's events of the file's kinds that the file no longer contains (within scope) into one `clear_batches` row (`target: "import"`), restorable from Trash. Themes are upserted (shared). Pictures uploaded with the file are stored inside the same transaction, so a dry run stores nothing.
+Imports default to `scope: "future"`: file events before today are skipped and past or logged track events are never changed (`keptPast`). `replace: true` moves the track's events of the file's kinds that the file no longer contains (within scope) into one `clear_batches` row (`target: "import"`), restorable from Trash. A practice comes as `exercises`, or as `blocks` in the older timed form. Themes and subcategories the site doesn't have yet are added (they are shared by every track), and the dry run lists them. Pictures given to the command-line import are stored inside the same transaction, so a dry run stores nothing.
 
 ## Pictures (media)
 
-`media` stores uploaded images in PostgreSQL (≤ 3 MB, type sniffed from the bytes: PNG/JPEG/GIF/WebP; SVG refused; deduplicated by SHA-256). Blocks and drills reference them by id. `GET /api/media/:id` serves any picture to signed-in coaches, and to everyone else only when a **published** practice shows it, with a sandboxing CSP and `nosniff`.
+`media` holds images in PostgreSQL (≤ 3 MB, type sniffed from the bytes: PNG/JPEG/GIF/WebP; SVG refused; deduplicated by SHA-256). They arrive only through the command-line import (`--images`), and older blocks and library exercises can refer to them by id. Sets-and-reps pages don't show pictures: an exercise has a video link instead. `GET /api/media/:id` serves a picture to signed-in coaches, and to everyone else only when a **published** practice refers to it, with a sandboxing CSP and `nosniff`.
 
 ## Appearance
 
@@ -213,6 +214,6 @@ Imports default to `scope: "future"`: file events before today are skipped and p
 
 The app works fully without AI. For a later, authenticated integration:
 
-- Everything an assistant needs is already a JSON API (`/api/events`, `/api/drills`, `/api/templates`, `/api/import` with `dryRun`).
+- Everything an assistant needs is already a JSON API (`/api/events`, `/api/exercises`, `/api/drills`, `/api/templates`, `/api/import` with `dryRun`).
 - Proposals can be written as **drafts** (or imported with `dryRun: true` first), so nothing reaches students without a coach publishing it. Every change is attributed in revision history.
 - To add it: create a per-user API token table (hashed tokens, like sessions), accept `Authorization: Bearer` in `apiRoute`, and grant tokens coach (not admin) rights. Origin checks don't apply to bearer tokens.

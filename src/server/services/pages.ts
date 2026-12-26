@@ -21,6 +21,7 @@ async function toCoach(rows: Row[], db: DbOrTx): Promise<CoachSection[]> {
     body: r.body,
     links: r.links,
     videos: r.videos,
+    exercises: r.exercises,
     diagrams: r.diagrams,
     published: r.published,
     coachNote: r.coachNote,

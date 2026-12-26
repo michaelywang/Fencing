@@ -3,6 +3,7 @@
  * student is accepted or stored. Also parses pasted lists and CSV files.
  */
 import { z } from "zod";
+import { toCsv } from "../csv";
 import { line } from "../schemas";
 import { WEAPONS, type Weapon } from "../weapons";
 import { TEAMS, TEAM_LABEL, type Team } from "./results";
@@ -201,13 +202,7 @@ export function parseRoster(text: string, opts: { seasonEndYear?: number } = {})
   return { rows, ignoredColumns };
 }
 
-const csvCell = (v: string) => {
-  const safe = /^[=+\-@\t]/.test(v) ? `'${v}` : v; // never a spreadsheet formula
-  return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-};
-
 export function rosterCsv(list: ReadonlyArray<Omit<PublicFencer, "id">>): string {
   const label = { foil: "Foil", epee: "Epee", saber: "Saber" } as const;
-  const lines = list.map((f) => [f.name, f.year ? CLASS_YEAR_LABEL[f.year] : "", f.weapons.map((w) => label[w]).join("/"), TEAM_LABEL[f.team]].map(csvCell).join(","));
-  return ["name,year,weapon,team", ...lines].join("\r\n") + "\r\n";
+  return toCsv([["name", "year", "weapon", "team"], ...list.map((f) => [f.name, f.year ? CLASS_YEAR_LABEL[f.year] : "", f.weapons.map((w) => label[w]).join("/"), TEAM_LABEL[f.team]])]);
 }

@@ -2,7 +2,7 @@
 
 The recommended setup is **Vercel (hosting) + Neon (PostgreSQL)**, both connected through Vercel's dashboard. It costs **$0/month** on their free plans for a team of this size (details in [Costs](#costs)). Students never pay or sign in.
 
-> Status: the repository is fully deployable, and everything below was tested locally against PostgreSQL 16 with a production build. It has **not** been deployed to a live URL yet, because that requires your Vercel/Neon accounts. The steps take about 15 minutes.
+> Status: the site runs at <https://glfencing.vercel.app>. The steps below set up a second copy, or the same site on other accounts, in about 15 minutes.
 
 ## 1. Deploy on Vercel + Neon
 
@@ -95,4 +95,4 @@ This works on Render, Railway, Fly.io or any VPS with a managed Postgres. Expect
 
 ## Updating the app
 
-Content changes (practices, drills, meets, publishing) **never** need code changes or redeploys. Code changes deploy automatically when a commit is pushed to the production branch. New database migrations run as part of every Vercel build.
+Content changes (practices, themes, meets, page texts, publishing) **never** need code changes or redeploys. Code changes deploy automatically when a commit is pushed to the production branch. New database migrations run as part of every Vercel build.

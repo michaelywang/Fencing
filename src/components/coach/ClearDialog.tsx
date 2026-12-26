@@ -140,10 +140,10 @@ export function ClearDialog({ open, onClose, trackId, trackName, seasonName }: {
           </label>
           {target !== "public" ? (
             <label className="flex items-center gap-2">
-              <input type="checkbox" checked={includeResources} onChange={(e) => (setIncludeResources(e.target.checked), reset())} /> {trackName}&apos;s track-only drills and templates
+              <input type="checkbox" checked={includeResources} onChange={(e) => (setIncludeResources(e.target.checked), reset())} /> {trackName}&apos;s track-only exercises and templates
             </label>
           ) : null}
-          <p className="text-xs text-slate-600">The shared drill library, templates, locations, accounts, settings, other tracks and other seasons are never cleared.</p>
+          <p className="text-xs text-slate-600">The shared exercise library, templates, locations, accounts, settings, other tracks and other seasons are never cleared.</p>
         </fieldset>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {p ? (
@@ -153,7 +153,7 @@ export function ClearDialog({ open, onClose, trackId, trackName, seasonName }: {
               <p>
                 <strong>{trackName}:</strong> {p.private.events} event{p.private.events === 1 ? "" : "s"} ({p.private.published} matching the public version, {p.private.changed} with unpublished changes, {p.private.drafts} drafts)
                 {p.private.phases ? `, ${p.private.phases} phases` : ""}
-                {p.private.drills || p.private.templates ? `, ${p.private.drills} track-only drills, ${p.private.templates} track-only templates` : ""} → Trash (one batch, restorable).
+                {p.private.drills || p.private.templates ? `, ${p.private.drills} track-only library exercises, ${p.private.templates} track-only templates` : ""} → Trash (one batch, restorable).
               </p>
             ) : null}
             {p.public ? (

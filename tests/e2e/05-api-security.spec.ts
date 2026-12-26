@@ -52,6 +52,13 @@ test("anonymous visitors cannot read coach data or change anything", async ({ ba
     ["POST", "/api/publish", { ids: [id] }],
     ["GET", "/api/drills"],
     ["POST", "/api/drills", { drill: { title: "x" } }],
+    ["GET", "/api/exercises?track=00000000-0000-4000-8000-000000000000&date=2026-12-21"],
+    ["GET", "/api/practice-log?track=00000000-0000-4000-8000-000000000000"],
+    ["GET", "/api/curriculum"],
+    ["POST", "/api/curriculum/themes", { weapon: "all", name: "x" }],
+    ["PATCH", "/api/curriculum/themes/00000000-0000-4000-8000-000000000000", { name: "x" }],
+    ["POST", "/api/curriculum/categories", { themeId: "00000000-0000-4000-8000-000000000000", name: "x" }],
+    ["POST", "/api/curriculum/order", { kind: "themes", ids: [] }],
     ["POST", "/api/import", { data: {}, dryRun: false }],
     ["GET", "/api/admin/export"],
     ["GET", "/api/admin/users"],
@@ -119,7 +126,7 @@ test("public pages and feeds expose only published, sanitized content", async ({
   expect((await anon.get(`/api/public/events/${publicId}`)).status()).toBe(200);
   expect((await anon.get("/e/00000000-0000-4000-8000-000000000000")).status()).toBe(404);
 
-  for (const path of ["/", "/week?d=2026-12-21", "/month?m=2026-12", `/e/${publicId}`, "/season", "/subscribe"]) {
+  for (const path of ["/", "/week?d=2026-12-21", "/month?m=2026-12", `/e/${publicId}`, "/season", "/practices", "/subscribe"]) {
     const res = await anon.get(path);
     const html = await res.text();
     expect(res.status(), path).toBe(200);

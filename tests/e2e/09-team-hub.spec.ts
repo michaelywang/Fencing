@@ -7,7 +7,7 @@ test.describe.configure({ mode: "serial" });
 
 const TODAY = todayInTimeZone("America/New_York");
 const PHONE = { width: 390, height: 844 };
-const PUBLIC_PAGES = ["/", "/schedule", "/schedule?past=1", "/week", "/month", "/season", "/news", "/roster", "/results", "/results?tab=resources", "/learn", "/learn/first-meet", "/learn/glossary", "/guide", "/life", "/subscribe"];
+const PUBLIC_PAGES = ["/", "/schedule", "/schedule?past=1", "/week", "/month", "/season", "/news", "/roster", "/results", "/practices", "/injury-care", "/injury-care/recover", "/resources", "/learn", "/learn/first-meet", "/learn/glossary", "/guide", "/life", "/subscribe"];
 const COACH_PAGES = ["/coach/posts", "/coach/pages", "/coach/roster", "/coach/results", "/coach/competitions"];
 const DATA_ROUTES = ["/api/public/events", "/api/public/meta", "/api/public/calendar.ics"];
 
@@ -186,19 +186,27 @@ test("the roster stays private until it is published", async ({ browser, page: f
 test("unpublished sections and private notes never reach the public", async ({ browser, request, page: family }) => {
   const page = await coachPage(browser);
   await page.goto("/coach/pages");
-  await expect(page.getByTestId("to-finish")).toContainText("Tryouts");
+  const todo = page.getByTestId("to-finish");
+  const openTodo = async () => {
+    await todo.locator("summary").click();
+    const all = todo.getByRole("button", { name: /^Show all/ });
+    if (await all.count()) await all.click();
+  };
+  await openTodo();
   await page.getByRole("button", { name: "Finish Tryouts" }).click();
   await page.getByLabel("Text").fill("SECTION-MARKER text");
   await page.getByLabel("Private note to coaches").fill("NOTE-MARKER");
   await page.getByRole("button", { name: "Save without publishing" }).click();
-  await expect(page.getByTestId("to-finish")).toContainText("NOTE-MARKER");
+  await openTodo();
+  await expect(todo).toContainText("NOTE-MARKER");
   for (const path of [...PUBLIC_PAGES, ...DATA_ROUTES]) expect((await publicRequest(request, path)).text, path).not.toMatch(/SECTION-MARKER|NOTE-MARKER|Add next season/);
   await page.getByRole("button", { name: "Publish Tryouts" }).click();
+  await expect(page.getByRole("button", { name: "Unpublish Tryouts" })).toBeVisible(); // saved
   await family.goto("/guide");
   await expect(family.getByText("SECTION-MARKER text")).toBeVisible();
   expect(await family.content()).not.toContain("NOTE-MARKER");
   await page.getByRole("button", { name: "Unpublish Tryouts" }).click();
-  await expect(page.getByRole("button", { name: "Publish Tryouts" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Publish Tryouts", exact: true })).toBeVisible(); // "Unpublish…" matches without `exact`
   expect((await publicRequest(request, "/guide")).text).not.toContain("SECTION-MARKER");
   await page.context().close();
 });
@@ -232,8 +240,10 @@ test("every new write route refuses signed-out visitors and other sites", async 
   await coach.dispose();
 });
 
-test("old links still work, and pages stay out of search engines", async ({ request }) => {
-  for (const path of ["/week", "/month", "/season", `/e/${meetPublicId}`, "/subscribe", "/schedule"]) {
+test("old links still work, and pages stay out of search engines", async ({ page, request }) => {
+  await page.goto("/results?tab=resources"); // Resources was a tab of Results before it had its own page
+  await expect(page).toHaveURL(/\/resources$/);
+  for (const path of ["/week", "/month", "/season", `/e/${meetPublicId}`, "/subscribe", "/schedule", "/practices", "/injury-care", "/injury-care/recover", "/resources"]) {
     const r = await publicRequest(request, path);
     expect(r.status, path).toBe(200);
     expect(r.text, path).toMatch(/noindex/);
@@ -306,7 +316,8 @@ test("the main track's coach links don't carry a track on Team hub pages", async
   const page = await coachPage(browser, { width: 1440, height: 900 });
   await mainTrack(page);
   expect(new URL(page.url()).search).toBe("");
+  expect(await page.getByRole("navigation", { name: "Coach" }).getByRole("link", { name: "Pages" }).getAttribute("href")).toBe("/coach/pages");
   await page.getByRole("button", { name: /More/ }).click();
-  for (const name of [/^Pages/, /^Roster/, /^Results/]) expect(await page.getByRole("menuitem", { name }).getAttribute("href")).not.toContain("track=");
+  for (const name of [/^Roster/, /^Results/]) expect(await page.getByRole("menuitem", { name }).getAttribute("href")).not.toContain("track=");
   await page.context().close();
 });

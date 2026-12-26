@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "@/lib/api-client";
 import { addDays, formatClockRange, formatDateMedium } from "@/lib/dates";
+import { countExercises } from "@/lib/exercises";
 import { shiftSteps, type PlanBrief, type ShiftDay, type ShiftPreview, type ShiftResult } from "@/lib/shift";
 import type { EventRecord } from "@/lib/view";
 import { Modal } from "@/components/coach/CoachContext";
-import { useCurriculum } from "@/components/CurriculumContext";
+import { ThemeSwatch } from "@/components/plan/ThemeBar";
 import { Button, Notice, cx, inputClass } from "@/components/ui";
 
 type Mode = "shift" | "keep";
@@ -276,32 +277,27 @@ function Radio({ name, checked, onChange, label, hint }: { name: string; checked
 }
 
 function ThemeLine({ plan }: { plan: PlanBrief }) {
-  const { idx } = useCurriculum();
-  const shown = plan.themes.map((t) => ({ ...t, theme: idx.theme(t.themeId) })).filter((t) => t.theme);
+  const count = plan.mix.reduce((n, m) => n + m.count, 0);
   return (
-    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
-      <span>
-        {plan.drills} drill{plan.drills === 1 ? "" : "s"}
-        {plan.minutes ? ` · ${plan.minutes} min` : ""}
-      </span>
-      {shown.slice(0, 4).map((t) => (
-        <span key={t.themeId} className="inline-flex items-center gap-1">
-          <span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: t.theme!.color }} aria-hidden />
-          {t.theme!.name} ×{t.count}
+    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600">
+      <span>{countExercises(count)}</span>
+      {plan.mix.slice(0, 5).map((m) => (
+        <span key={m.theme.key} className="inline-flex items-center gap-1">
+          <ThemeSwatch color={m.theme.color} className="h-2.5 w-2.5" />
+          {m.theme.name} {m.count}
         </span>
       ))}
     </span>
   );
 }
 
-function PlanCell({ plan, from, warn }: { plan: PlanBrief | null; from?: string | null; warn?: string | null }) {
+function PlanCell({ plan, from }: { plan: PlanBrief | null; from?: string | null }) {
   if (!plan) return <span className="text-slate-400">—</span>;
   return (
     <span className="block min-w-0">
       <span className="block font-semibold leading-snug text-slate-900">{plan.title}</span>
       {from ? <span className="block text-xs font-semibold text-indigo-700">↪ moved from {shortDay(from)}</span> : null}
       <ThemeLine plan={plan} />
-      {warn ? <span className="mt-0.5 block text-xs font-semibold text-amber-800">{warn}</span> : null}
     </span>
   );
 }
@@ -342,7 +338,6 @@ function ComparisonTable({
             const step = stepFor.get(d.rowId);
             const after = isCanceled ? null : step ? (step.from ? byId.get(step.from)!.plan : null) : d.plan;
             const k = !isCanceled && kept(d);
-            const tooLong = after && d.dayMinutes && after.minutes > d.dayMinutes + 5 ? `Plan runs ${after.minutes} min; this day is ${d.dayMinutes} min.` : null;
             const weekBreak = i > 0 && (new Date(d.date + "T00:00:00Z").getUTCDay() + 6) % 7 < (new Date(all[i - 1].date + "T00:00:00Z").getUTCDay() + 6) % 7;
             return (
               <tr key={d.rowId} className={cx("border-t align-top", weekBreak ? "border-t-2 border-slate-300" : "border-slate-100", isCanceled && "bg-rose-50/60")}>
@@ -374,7 +369,7 @@ function ComparisonTable({
                   ) : k ? (
                     <span className="text-xs text-slate-500">Stays as planned</span>
                   ) : step ? (
-                    <PlanCell plan={after} from={step.from ? byId.get(step.from)!.date : null} warn={tooLong} />
+                    <PlanCell plan={after} from={step.from ? byId.get(step.from)!.date : null} />
                   ) : (
                     <span className="text-xs text-slate-500">No change</span>
                   )}
@@ -386,7 +381,7 @@ function ComparisonTable({
       </table>
       {mode === "shift" && dropped ? (
         <p className="border-t border-slate-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-900" data-testid="dropped-plan">
-          <strong>Drops out:</strong> “{dropped.plan.title}” (was {shortDay(dropped.date)}) — {dropped.plan.drills} drill{dropped.plan.drills === 1 ? "" : "s"}.
+          <strong>Drops out:</strong> “{dropped.plan.title}” (was {shortDay(dropped.date)}), {countExercises(dropped.plan.mix.reduce((n, m) => n + m.count, 0))}.
         </p>
       ) : null}
     </div>

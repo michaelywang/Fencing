@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { adminContext, apiCall, createEvent, mainTrack, practiceDoc, publicRequest } from "./helpers";
+import { adminContext, apiCall, createEvent, exercisePractice, mainTrack, practiceDoc, publicRequest } from "./helpers";
 
 /**
  * Curriculum themes, cancel-and-move-plans, and team colors in the browser.
@@ -7,42 +7,94 @@ import { adminContext, apiCall, createEvent, mainTrack, practiceDoc, publicReque
  */
 test.describe.configure({ mode: "serial" });
 
-test("filing a drill under a theme rolls it into the week tally and shows on the public practice", async ({ browser }) => {
+test("a new subcategory made while planning adds up in the week, on the Practices page and on the practice", async ({ browser }) => {
   const ctx = await adminContext(browser);
   const page = await ctx.newPage();
   await page.goto("/coach/admin");
   const { trackId } = await mainTrack(page);
-  const ev = await createEvent(page, practiceDoc("2027-02-16", { title: "Theme practice" }), trackId);
+  const ev = await createEvent(page, exercisePractice("2027-02-16", [{ title: "Parry 4 riposte", scope: "weapon", weapons: ["foil"], sets: "3", reps: "10" }, { title: "Jumping jacks", category: "warmup" }], { title: "Theme practice" }), trackId);
 
   await page.goto(`/coach/week?d=2027-02-16&track=${trackId}&e=${ev.id}`);
-  const tally = page.getByRole("region", { name: "This week by theme" });
-  await expect(tally.getByText(/^0 drills in curriculum themes/)).toBeVisible();
+  const roll = page.getByRole("region", { name: "This week by theme" });
+  await expect(roll.getByText("2 exercises in 1 practice")).toBeVisible();
 
-  // File the foil drill under a sample theme and category from the block editor.
+  // File the foil exercise under a theme, and add a subcategory on the spot.
   const panel = page.getByRole("complementary", { name: "Event details" });
-  await panel.getByRole("button", { name: /Parry 4 riposte/ }).click();
-  await panel.getByRole("combobox", { name: "Theme" }).selectOption({ label: "Beats, parries and ripostes" });
-  await panel.getByRole("combobox", { name: "Category" }).selectOption({ label: "Parry–riposte" });
-  await panel.getByRole("button", { name: "Close editor" }).click();
+  await panel.getByRole("button", { name: /Parry 4 riposte.*Edit/ }).click();
+  await panel.getByRole("combobox", { name: "Theme" }).selectOption({ label: "Blade work" });
+  await panel.getByRole("combobox", { name: "Subcategory" }).selectOption({ label: "+ New subcategory…" });
+  await page.getByRole("textbox", { name: "Subcategory" }).fill("Ripostes in motion");
+  await page.keyboard.press("Enter");
+  await expect(panel.getByRole("heading", { name: "Ripostes in motion" })).toBeVisible();
+  await panel.getByRole("button", { name: "Done" }).click();
   await expect(panel.getByText(/Saved/)).toBeVisible({ timeout: 15_000 });
 
-  // The week tally counts it under that theme, for all weapons and for foil only.
-  await expect(tally.getByText(/^1 drill in curriculum themes/)).toBeVisible();
-  await expect(tally.getByText("Beats, parries and ripostes").first()).toBeVisible();
-  await tally.getByRole("group", { name: "Count drills for" }).getByRole("button", { name: "Saber" }).click();
-  await expect(tally.getByText(/^0 drills in curriculum themes/)).toBeVisible();
-  await tally.getByRole("group", { name: "Count drills for" }).getByRole("button", { name: "Foil" }).click();
-  await expect(tally.getByText(/^1 drill in curriculum themes/)).toBeVisible();
+  // The week adds it up under that theme, for everyone and for one weapon.
+  const blade = roll.getByRole("listitem").filter({ hasText: "Blade work" }).first();
+  await blade.locator("summary").first().click();
+  await expect(blade.getByRole("heading", { name: "Ripostes in motion" })).toBeVisible();
+  await expect(blade.getByText("3 × 10")).toBeVisible();
+  const weapon = page.getByRole("group", { name: "Weapon", exact: true });
+  await weapon.getByRole("button", { name: "Saber" }).click();
+  await expect(roll.getByText("1 exercise in 1 practice")).toBeVisible();
+  await expect(roll.getByText("Blade work")).toHaveCount(0);
+  await weapon.getByRole("button", { name: "Foil" }).click();
+  await expect(roll.getByText("2 exercises in 1 practice")).toBeVisible();
 
-  // Publish; students see the theme on the drill card.
+  // Publish; students see the theme and the subcategory.
   await panel.getByRole("button", { name: "Publish", exact: true }).click();
   await page.getByRole("dialog", { name: "Publish to the team calendar?" }).getByRole("button", { name: "Publish" }).click();
-  await expect(panel.getByText("✓ Live and up to date")).toBeVisible();
+  await expect(panel.getByText("✓ Live and up to date").filter({ visible: true })).toBeVisible();
   const anon = await browser.newContext();
   const pub = await anon.newPage();
   await pub.goto(`/e/${ev.logicalId}`);
-  await expect(pub.getByText("Beats, parries and ripostes").first()).toBeVisible();
-  await expect(pub.getByText("Parry–riposte").first()).toBeVisible();
+  const table = pub.getByRole("region", { name: "Blade work" });
+  await expect(table.getByRole("rowheader", { name: "Ripostes in motion" })).toBeVisible();
+  await expect(table.getByRole("row", { name: /Parry 4 riposte/ }).getByRole("cell")).toHaveText(["3", "10"]);
+  await anon.close();
+  await ctx.close();
+});
+
+test("renaming and recoloring a theme changes the practices that already use it", async ({ browser }) => {
+  const ctx = await adminContext(browser);
+  const page = await ctx.newPage();
+  await page.goto("/coach/admin");
+  const { trackId } = await mainTrack(page);
+  await page.goto(`/coach/curriculum?track=${trackId}`);
+  await page.getByRole("button", { name: "+ New theme" }).click();
+  const create = page.getByRole("dialog");
+  await create.getByLabel("Name").fill("Mental game");
+  await create.getByRole("button", { name: /Add|Create|Save/ }).last().click();
+  await expect(create).toHaveCount(0);
+  const { curriculum } = (await apiCall<{ curriculum: { themes: Array<{ id: string; name: string }> } }>(page, "/api/curriculum")).data;
+  const theme = curriculum.themes.find((t) => t.name === "Mental game")!;
+  const ev = await createEvent(page, exercisePractice("2027-02-17", [{ title: "Breathing between touches", themeId: theme.id }], { title: "Quiet minds" }), trackId);
+  expect((await apiCall(page, `/api/events/${ev.id}/publish`, { body: {} })).status).toBe(200);
+
+  await page.reload();
+  const card = page.getByTestId("theme-card").filter({ hasText: "Mental game" });
+  await expect(card.getByText("1 exercise this season")).toBeVisible();
+
+  // Subcategories can be typed one after another, without waiting for each save.
+  await card.getByRole("button", { name: "+ Subcategory" }).click();
+  const field = card.getByRole("textbox", { name: "New subcategory of Mental game" });
+  for (const name of ["Breathing", "Routines"]) {
+    await field.fill(name);
+    await field.press("Enter");
+  }
+  await expect(card.getByRole("button", { name: /^(Breathing|Routines)/ })).toHaveText([/^Breathing/, /^Routines/]);
+  await card.getByRole("button", { name: "Done" }).click();
+
+  await card.getByRole("button", { name: "Edit Mental game" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit Mental game" });
+  await edit.getByLabel("Name").fill("Mind and focus");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Theme saved.")).toBeVisible();
+
+  const anon = await browser.newContext();
+  const pub = await anon.newPage();
+  await pub.goto(`/e/${ev.logicalId}`);
+  await expect(pub.getByRole("region", { name: "Mind and focus" }).getByRole("row", { name: /Breathing between touches/ })).toBeVisible();
   await anon.close();
   await ctx.close();
 });

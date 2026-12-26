@@ -5,20 +5,19 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { useSyncedState } from "@/components/hooks";
 import { api, ApiError } from "@/lib/api-client";
-import { addDays, addMinutesToTime, formatClock, formatDateMedium, formatWeekRange, startOfWeek } from "@/lib/dates";
-import { INTENSITY_LABEL, PLAN_KINDS, type Intensity } from "@/lib/constants";
+import { addDays, formatClock, formatDateMedium, formatWeekRange, startOfWeek } from "@/lib/dates";
+import { PLAN_KINDS } from "@/lib/constants";
+import { countExercises, hasWeaponWork, rollUp, themeMix, toExercises, type Exercise } from "@/lib/exercises";
 import { displayTitle } from "@/lib/practice";
-import { analyzePractice, summarizeIssues } from "@/lib/timeline";
-import { fromRecord, type EventRecord, type ViewBlock, type ViewEvent } from "@/lib/view";
-import { WEAPONS, WEAPON_ABBR, WEAPON_LABEL, parseWeaponFilter, type Lane } from "@/lib/weapons";
+import { fromRecord, type EventRecord, type ViewEvent } from "@/lib/view";
+import { parseWeaponFilter } from "@/lib/weapons";
 import { WeekView } from "@/components/calendar/WeekView";
 import type { PhaseLite } from "@/components/calendar/phases";
 import { CanceledBadge, EventTypeBadge, PublicationBadge, TentativeBadge } from "@/components/badges";
+import { ThemeBar } from "@/components/plan/ThemeBar";
+import { ThemeRollUp } from "@/components/plan/ThemeRollUp";
 import { WeaponFilterControl } from "@/components/plan/WeaponFilter";
-import { ThemeDot } from "@/components/curriculum/ThemeDot";
-import { ThemeTally } from "@/components/curriculum/ThemeTally";
 import { useCurriculum } from "@/components/CurriculumContext";
-import { computeTallies } from "@/lib/curriculum";
 import { CheckboxField } from "@/components/editor/fields";
 import { Button, buttonClass, cx, inputClass } from "@/components/ui";
 import { Modal, useCoach, useToast } from "./CoachContext";
@@ -37,7 +36,6 @@ export function CoachWeek({ weekStart, initialRecords, phases }: { weekStart: st
   const { trackId } = useTrack();
 
   const selectedId = params.get("e");
-  const weapon = parseWeaponFilter(params.get("w"));
   const setParam = useCallback(
     (key: string, value: string | null) => {
       const next = new URLSearchParams(params.toString());
@@ -60,7 +58,11 @@ export function CoachWeek({ weekStart, initialRecords, phases }: { weekStart: st
 
   const unpublished = records.filter((r) => r.publication !== "published");
   const { curriculum } = useCurriculum();
-  const tallies = useMemo(() => computeTallies(views, curriculum, today), [views, curriculum, today]);
+  const plans = useMemo(() => new Map(views.map((v) => [v.id, toExercises(v.blocks, curriculum)])), [views, curriculum]);
+  // The weapon choice only matters in a week that has exercises for one weapon.
+  const split = [...plans.values()].some(hasWeaponWork);
+  const weapon = split ? parseWeaponFilter(params.get("w")) : "all";
+  const roll = useMemo(() => rollUp(views, curriculum, weapon), [views, curriculum, weapon]);
 
   return (
     <div className={cx("grid items-start gap-3", selectedId && "lg:grid-cols-[minmax(0,1fr)_minmax(440px,40%)]")}>
@@ -80,7 +82,7 @@ export function CoachWeek({ weekStart, initialRecords, phases }: { weekStart: st
           </nav>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <WeaponFilterControl value={weapon} onChange={(w) => setParam("w", w === "all" ? null : w)} size="sm" />
+          {split ? <WeaponFilterControl value={weapon} onChange={(w) => setParam("w", w === "all" ? null : w)} size="sm" /> : null}
           <div className="ml-auto flex flex-wrap gap-1.5">
             <Button size="sm" variant="publish" onClick={() => setDialog("publish")} disabled={unpublished.length === 0}>
               Publish week{unpublished.length ? ` (${unpublished.length})` : ""}
@@ -104,9 +106,11 @@ export function CoachWeek({ weekStart, initialRecords, phases }: { weekStart: st
           events={views}
           phases={phases}
           weapon={weapon}
+          curriculum={curriculum}
           renderEventHeader={(e) => (
             <CoachEventHeader
               event={e}
+              plan={plans.get(e.id) ?? []}
               anchor={!!byId.get(e.id)?.anchor}
               selected={e.id === selectedId}
               onOpen={() => setParam("e", e.id)}
@@ -116,15 +120,25 @@ export function CoachWeek({ weekStart, initialRecords, phases }: { weekStart: st
               }}
             />
           )}
-          renderBlock={(e, b, lane) => <BlockButton event={e} block={b} lane={lane} onOpen={() => setParam("e", e.id)} />}
+          renderPlan={(e, plan) => (
+            <button type="button" onClick={() => setParam("e", e.id)} className="block w-full rounded text-left hover:bg-slate-50" aria-label={`Edit the exercises of ${displayTitle(e)}, ${formatDateMedium(e.date)}`}>
+              {plan}
+            </button>
+          )}
           dayActions={(date, dayEvents) => (
             <div className={cx("flex items-center gap-1", dayEvents.length > 0 && "opacity-70")}>
-              {dayEvents.length === 0 ? <span className="text-xs text-slate-400">No event</span> : null}
               <NewEventButton compact date={date} onCreated={(rec) => { upsert(rec); setParam("e", rec.id); }} />
             </div>
           )}
         />
-        <ThemeTally key={weapon} tallies={tallies} title="This week by theme" initialWeapon={weapon} showUnmapped emptyHint="No drills in this week are mapped to curriculum themes yet. Pick a theme on each drill, or use Curriculum → Suggest themes." />
+        {roll.count ? (
+          <section aria-labelledby="week-themes" className="space-y-2 pt-3">
+            <h2 id="week-themes" className="text-base font-bold text-slate-900">
+              This week by theme
+            </h2>
+            <ThemeRollUp roll={roll} eventHref={(id) => `/coach/e/${id}`} />
+          </section>
+        ) : null}
       </div>
       {selectedId ? (
         <EventPanel
@@ -149,25 +163,16 @@ export function CoachWeek({ weekStart, initialRecords, phases }: { weekStart: st
   );
 }
 
-function BlockButton({ event, block: b, onOpen }: { event: ViewEvent; block: ViewBlock; lane: Lane; onOpen: () => void }) {
-  const t = event.startTime ? formatClock(addMinutesToTime(event.startTime, b.start), { compact: true }) : `+${b.start}`;
-  return (
-    <button type="button" onClick={onOpen} className="block w-full rounded px-0.5 text-left text-[12px] leading-snug hover:bg-white/70">
-      <ThemeDot themeId={b.themeId} categoryId={b.categoryId} />
-      <span className="font-semibold text-slate-900">{t}</span> <span className="text-slate-800">{b.title || "Untitled"}</span> <span className="text-slate-500">({b.duration})</span>
-      {b.allowOverlap ? <span className="text-slate-500"> · alongside</span> : null}
-    </button>
-  );
-}
-
 function CoachEventHeader({
   event,
+  plan,
   anchor,
   selected,
   onOpen,
   onCancel,
 }: {
   event: ViewEvent;
+  plan: readonly Exercise[];
   anchor: boolean;
   selected: boolean;
   onOpen: () => void;
@@ -175,9 +180,6 @@ function CoachEventHeader({
 }) {
   const isPlan = PLAN_KINDS.includes(event.kind);
   const subtitle = event.theme && event.theme.trim().toLowerCase() !== displayTitle(event).trim().toLowerCase() ? event.theme : "";
-  const timeline = isPlan && event.blocks.length ? analyzePractice(event.blocks, event.targetMinutes) : null;
-  const issues = timeline ? summarizeIssues(timeline) : [];
-  const coaches = event.coachAssignments;
   return (
     <div className={cx("rounded-md border border-l-4 bg-white p-1.5 text-xs shadow-sm", event.kind === "meet" || event.kind === "tournament" ? "border-l-gl-red" : "border-l-gl-blue", selected ? "ring-2 ring-gl-blue" : "border-slate-200", event.confirmation === "tentative" && "border-dashed")}>
       <div className="flex flex-wrap items-center gap-1">
@@ -196,41 +198,23 @@ function CoachEventHeader({
         {displayTitle(event)}
       </button>
       {isPlan && event.status !== "canceled" ? (
-        <div className="mt-1 space-y-0.5">
-          {subtitle || event.intensity ? (
-            <p className="text-slate-600">
-              {subtitle}
-              {subtitle && event.intensity ? " · " : ""}
-              {event.intensity ? <span title="Intensity (1–5)">{INTENSITY_LABEL[event.intensity as Intensity]}</span> : null}
-            </p>
-          ) : null}
-          {timeline ? (
-            <p className="flex flex-wrap gap-1" aria-label="Minutes per weapon">
-              {WEAPONS.map((w) => (
-                <span key={w} title={`${WEAPON_LABEL[w]}: ${timeline.perWeapon[w].coveredMinutes} of ${event.targetMinutes} min`} className={cx("rounded px-1 font-semibold", timeline.perWeapon[w].ok ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900")}>
-                  {WEAPON_ABBR[w]} {timeline.perWeapon[w].coveredMinutes}
-                  {timeline.perWeapon[w].ok ? "✓" : "⚠"}
-                </span>
-              ))}
-              <span className="text-slate-500">/ {event.targetMinutes} min</span>
-            </p>
+        <div className="mt-1 space-y-1">
+          {subtitle ? <p className="text-slate-600">{subtitle}</p> : null}
+          {plan.length ? (
+            <>
+              <ThemeBar mix={themeMix(plan)} className="h-1.5" />
+              <p className="text-slate-600">{countExercises(plan.length)}</p>
+            </>
           ) : (
-            <button type="button" onClick={onOpen} className="text-left text-slate-500 underline-offset-2 hover:underline">
-              No plan yet — add drills
+            <button type="button" onClick={onOpen} className="text-left font-semibold text-gl-blue underline-offset-2 hover:underline">
+              + Add exercises
             </button>
           )}
-          {issues.length ? <p className="text-amber-800">⚠ {issues.length} timing warning{issues.length === 1 ? "" : "s"}</p> : null}
         </div>
       ) : event.status === "canceled" && event.cancelReason ? (
         <p className="mt-0.5 text-rose-800">{event.cancelReason}</p>
       ) : event.meet?.busDepart ? (
         <p className="mt-0.5 text-slate-700">Bus {formatClock(event.meet.busDepart, { compact: true })}{event.meet.busReturn ? ` · back ~${formatClock(event.meet.busReturn, { compact: true })}` : ""}</p>
-      ) : null}
-      {coaches && Object.values(coaches).some(Boolean) ? (
-        <p className="mt-1 text-[11px] text-slate-600">
-          {coaches.shared ? `Lead: ${coaches.shared}` : ""}
-          {WEAPONS.filter((w) => coaches[w]).map((w) => ` · ${WEAPON_ABBR[w]}: ${coaches[w]}`)}
-        </p>
       ) : null}
       {isPlan && event.status !== "canceled" ? (
         <div className="mt-1 flex justify-end border-t border-slate-100 pt-1">
@@ -286,14 +270,12 @@ function PublishWeekDialog({ open, records, trackId, weekStart, onClose, onDone 
         <p className="text-slate-600">Publishes the ticked events&apos; current saved versions from this track — nothing else changes. Private notes are never published. To remove published events or see a full before/after, use “Review week vs. published”.</p>
         <ul className="divide-y divide-slate-100 rounded-md border border-slate-200">
           {records.map((r) => {
-            const warn = PLAN_KINDS.includes(r.kind) && r.blocks.length ? summarizeIssues(analyzePractice(r.blocks, r.targetMinutes)).length : 0;
             return (
               <li key={r.id} className="px-3 py-2">
                 <CheckboxField
                   label={
                     <span>
                       <strong>{formatDateMedium(r.date)}</strong> · {displayTitle(r)} <PublicationBadge state={r.publication} />
-                      {warn ? <span className="ml-1 text-amber-800">⚠ {warn} timing warning{warn === 1 ? "" : "s"}</span> : null}
                     </span>
                   }
                   checked={selected.has(r.id)}
@@ -315,14 +297,13 @@ function PublishWeekDialog({ open, records, trackId, weekStart, onClose, onDone 
 function DuplicateWeekDialog({ open, weekStart, trackId, onClose, onDone }: { open: boolean; weekStart: string; trackId: string; onClose: () => void; onDone: (target: string) => void }) {
   const toast = useToast();
   const [target, setTarget] = useState(addDays(weekStart, 7));
-  const [copyCoaches, setCopyCoaches] = useState(true);
   const [copyNotes, setCopyNotes] = useState(false);
   const [busy, setBusy] = useState(false);
   const targetMonday = target ? startOfWeek(target) : "";
   async function submit() {
     setBusy(true);
     try {
-      const r = await api<{ ids: string[] }>("/api/weeks/duplicate", { body: { trackId, sourceWeekStart: weekStart, targetWeekStart: targetMonday, copyCoaches, copyNotes } });
+      const r = await api<{ ids: string[] }>("/api/weeks/duplicate", { body: { trackId, sourceWeekStart: weekStart, targetWeekStart: targetMonday, copyCoaches: true, copyNotes } });
       toast({ message: `Copied ${r.ids.length} events as drafts to the week of ${formatDateMedium(targetMonday)}.`, tone: "success" });
       onDone(targetMonday);
     } catch (e) {
@@ -351,7 +332,6 @@ function DuplicateWeekDialog({ open, weekStart, trackId, onClose, onDone }: { op
           <input type="date" className={cx(inputClass, "w-48")} value={target} onChange={(e) => setTarget(e.target.value)} />
         </label>
         {targetMonday ? <p className="text-slate-600">Target week: {formatWeekRange(targetMonday)}. Each event lands on the same weekday with the same local times (daylight-saving safe), as a private draft.</p> : null}
-        <CheckboxField label="Copy coach and station assignments" checked={copyCoaches} onChange={setCopyCoaches} />
         <CheckboxField label="Copy private coaching notes" hint="Off by default." checked={copyNotes} onChange={setCopyNotes} />
       </div>
     </Modal>

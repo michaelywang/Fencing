@@ -7,6 +7,8 @@ import type { PublicBlock, PublicEvent, PublicMeet, PublicNotice } from "./proje
 import type { Block, EventDoc } from "./schemas";
 import type { Confirmation, EventKind, EventStatus, PublicationState } from "./constants";
 import type { Weapon } from "./weapons";
+import type { Curriculum } from "./curriculum";
+import { themeMix, toExercises, type MixPart } from "./exercises";
 import { weaponSummaries } from "./practice";
 import { isCompetition, normalCase, publicTitle } from "./meets";
 
@@ -82,6 +84,8 @@ export interface ViewEvent {
   meet: PublicMeet | null;
   links: Array<{ label: string; url: string }>;
   blocks: ViewBlock[];
+  /** Exercises per theme, for the color bar on cards and lists. */
+  mix?: MixPart[];
   /** Public change notice (e.g. a quick logistics update). */
   notice?: PublicNotice | null;
   timezone?: string;
@@ -138,8 +142,9 @@ export function fromRecord(r: EventRecord, locations: readonly LocationLite[]): 
   return fromDoc(r.id, r, locations, { publication: r.publication, isDemo: r.isDemo, version: r.version });
 }
 
-/** Lightweight card version for month views (no plan blocks or private notes). */
-export function toCard(r: EventRecord, locations: readonly LocationLite[]): ViewEvent {
-  const v = fromRecord(r, locations);
-  return { ...v, blocks: [], privateNotes: undefined, completedNotes: undefined };
+/** Lightweight version for calendars and lists: the color bar instead of the exercises, and no private notes. */
+export function asCard(v: ViewEvent, curriculum: Curriculum | null | undefined): ViewEvent {
+  return { ...v, mix: themeMix(toExercises(v.blocks, curriculum).filter((e) => e.done !== false)), blocks: [], privateNotes: undefined, completedNotes: undefined };
 }
+
+export const toCard = (r: EventRecord, locations: readonly LocationLite[], curriculum: Curriculum | null | undefined): ViewEvent => asCard(fromRecord(r, locations), curriculum);

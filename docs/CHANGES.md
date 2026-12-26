@@ -1,3 +1,40 @@
+# Changes: practices as sets and reps, Injury Care, Resources (December 2026)
+
+Every earlier address still works. No stored practice was rewritten.
+
+**Practices**
+
+- A practice is a list of exercises. Each one has a **theme**, an optional **subcategory**, a **name**, an optional one-line **description**, **sets**, **reps** and an optional **footnote** that says what one rep is ("1 rep = the width of the gym, once for each partner").
+- Students see one color bar for the night and one colored section per theme. Home and the week, month and season views carry the same colors.
+- Practices from the older, timed format show in the same short form. Coaches still have the longer text, and *simplify this practice* turns one into the new form (with Undo).
+- Minutes, intensity, steps, cues, drawings and curriculum levels are no longer shown or asked for. One count is used everywhere: exercises per theme.
+- New public page **Practices**: what the team worked on, by theme, subcategory and week.
+
+**For coaches**
+
+- The editor asks for a name, sets and reps, and *Enter* moves on to the next exercise. While you type it offers exercises the team already has, with their sets, reps and footnote. A whole theme, or a whole practice, can be copied from an earlier night.
+- **Themes**: rename, recolor, reorder, add and archive themes and subcategories. Every practice follows, past ones too. Eight themes for everyone are filled in to start with, next to the ones for a single weapon.
+- **Practice log**: every practice of the season on one page, with a spreadsheet download that keeps the whole text of the older format.
+- *Drills* is now **Exercises**, in the same short form.
+- The import file has a short `exercises` list for each practice, and the AI prompt fills in the team's own themes. Older files still work. See [IMPORT_FORMAT.md](IMPORT_FORMAT.md).
+
+**Injury Care** (new)
+
+- *Prevent*: strength and prehab exercises for ankles and feet, knees, hips and thighs, core and back, and shoulder and arm, opened from a drawing of the body, plus a ten-minute set.
+- *Recover*: what to do first, when to see a doctor, and step-by-step plans for the most common injuries. A note on every page says that this is general information and sends students to a doctor or the school's athletic trainer.
+- All of it is edited under Coach → *Pages*. Prevention exercises are also offered while planning a practice.
+
+**Resources** (new)
+
+- A page of its own for Google Classroom, videos and other links. The Google Classroom address is saved once and used on Home and Resources. Coach → *Pages* adds a link or a YouTube video in one line, with Undo.
+- `/results?tab=resources` now leads to `/resources`.
+
+**Fixed**
+
+- Moving, archiving or restoring a theme reset its color and description.
+
+**Database**: migrations `0006` and `0007`, additions only. See [OPERATIONS.md](OPERATIONS.md).
+
 # Changes: Team Hub (December 2026)
 
 The team calendar is now the **GL Fencing Team Hub**. Every earlier address still works, and so does everything in the planner.

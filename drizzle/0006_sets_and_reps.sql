@@ -1,0 +1,1 @@
+ALTER TABLE "page_sections" ADD COLUMN "exercises" jsonb DEFAULT '[]'::jsonb NOT NULL;

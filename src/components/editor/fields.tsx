@@ -131,35 +131,6 @@ export function LinesField({
   );
 }
 
-/** Comma-separated list (equipment, tags). */
-export function CommaField({ label, value, onChange, hint = "(comma-separated)", className, placeholder }: { label: string; value: string[]; onChange: (v: string[]) => void; hint?: ReactNode; className?: string; placeholder?: string }) {
-  const id = useId();
-  const [text, setText] = useState(value.join(", "));
-  const [seen, setSeen] = useState(value);
-  if (seen !== value) {
-    setSeen(value);
-    const parsed = text.split(",").map((s) => s.trim()).filter(Boolean);
-    if (JSON.stringify(parsed) !== JSON.stringify(value)) setText(value.join(", "));
-  }
-  return (
-    <div className={className}>
-      <FieldLabel htmlFor={id} hint={hint}>
-        {label}
-      </FieldLabel>
-      <input
-        id={id}
-        className={inputClass}
-        value={text}
-        placeholder={placeholder}
-        onChange={(e) => {
-          setText(e.target.value);
-          onChange(e.target.value.split(",").map((s) => s.trim()).filter(Boolean));
-        }}
-      />
-    </div>
-  );
-}
-
 export function NumberField({
   label,
   value,

@@ -1,7 +1,6 @@
 /** Display helpers shared by coach and public views (pure functions). */
 import { EVENT_KIND_LABEL, HOME_AWAY_LABEL, type EventKind, type HomeAway } from "./constants";
 import { WEAPONS, type Weapon } from "./weapons";
-import { addMinutesToTime, minutesBetween, type ClockTime } from "./dates";
 import { appliesToWeapon, sortBlocks, type TimelineBlockLike } from "./timeline";
 
 interface TitleLike {
@@ -53,26 +52,6 @@ export function weaponSummaries(
   blocks: readonly SummaryBlock[],
 ): Record<Weapon, string> {
   return Object.fromEntries(WEAPONS.map((w) => [w, weaponSummary(w, written, blocks)])) as Record<Weapon, string>;
-}
-
-/** Clock time of a block's start/end given the practice start time. */
-export function blockClock(startTime: ClockTime | null, elapsed: number): ClockTime | null {
-  return startTime ? addMinutesToTime(startTime, elapsed) : null;
-}
-
-/** Scheduled length of an event in minutes (from start/end), or null. */
-export function scheduledMinutes(startTime: ClockTime | null, endTime: ClockTime | null): number | null {
-  if (!startTime || !endTime) return null;
-  const m = minutesBetween(startTime, endTime);
-  return m > 0 ? m : null;
-}
-
-/** Lanes that have content, in display order. */
-export function lanesWithBlocks(blocks: readonly TimelineBlockLike[]): Array<"shared" | Weapon> {
-  const out: Array<"shared" | Weapon> = [];
-  if (blocks.some((b) => b.scope === "shared")) out.push("shared");
-  for (const w of WEAPONS) if (blocks.some((b) => b.scope === "weapon" && b.weapons.includes(w))) out.push(w);
-  return out;
 }
 
 /** New random id for blocks (URL-safe). */

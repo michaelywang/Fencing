@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { CanceledBadge, EventTypeBadge, KIND_BORDER, TentativeBadge, WeaponTag } from "@/components/badges";
+import { Fragment } from "react";
+import { CanceledBadge, EventTypeBadge, KIND_BORDER, TentativeBadge } from "@/components/badges";
+import { ThemeBar } from "@/components/plan/ThemeBar";
 import { cx } from "@/components/ui";
-import { PLAN_KINDS } from "@/lib/constants";
 import { dayNumber, formatClock, formatClockRange, formatMonthDay, formatWeekdayShort } from "@/lib/dates";
 import type { TeamResult } from "@/lib/hub/results";
 import { isCompetition, placeOf, teamsLabel } from "@/lib/meets";
 import { displayTitle, homeAwayLabel } from "@/lib/practice";
 import type { ViewEvent } from "@/lib/view";
-import { WEAPONS, type WeaponFilter } from "@/lib/weapons";
 import { ResultChips } from "./ResultLines";
 
 export function DateTile({ date, today, until }: { date: string; today: string; until?: string }) {
@@ -20,14 +20,13 @@ export function DateTile({ date, today, until }: { date: string; today: string; 
   );
 }
 
-/** One line of the schedule. Meets show opponent, home or away, times and the result. */
-export function ScheduleRow({ event, today, weapon = "all", results, until }: { event: ViewEvent; today: string; weapon?: WeaponFilter; results?: readonly TeamResult[]; until?: string }) {
+/** One line of the schedule. Practices show their themes; meets show opponent, home or away, times and the result. */
+export function ScheduleRow({ event, today, results, until }: { event: ViewEvent; today: string; results?: readonly TeamResult[]; until?: string }) {
   const canceled = event.status === "canceled";
   const meet = isCompetition(event);
-  const plan = PLAN_KINDS.includes(event.kind);
-  const title = event.kind === "practice" && event.theme ? event.theme : displayTitle(event);
+  const title = displayTitle(event);
   const place = placeOf(event);
-  const summaries = plan && !canceled ? WEAPONS.filter((w) => (weapon === "all" ? false : weapon === w) && event.weaponSummaries[w]) : [];
+  const mix = canceled ? [] : (event.mix ?? []);
   const facts: string[] = [];
   if (meet) {
     if (event.startTime) facts.push(`Starts ${formatClock(event.startTime)}`);
@@ -48,12 +47,19 @@ export function ScheduleRow({ event, today, weapon = "all", results, until }: { 
         </span>
         <span className={cx("block text-base font-bold leading-snug text-slate-900", canceled && "line-through")}>{title}</span>
         {facts.length ? <span className="block text-sm leading-snug text-slate-700">{facts.join(" · ")}</span> : null}
-        {summaries.map((w) => (
-          <span key={w} className="flex items-center gap-1.5 text-sm text-slate-700">
-            <WeaponTag weapon={w} />
-            <span className="min-w-0 truncate">{event.weaponSummaries[w]}</span>
+        {mix.length ? (
+          <span className="block space-y-1 pt-0.5">
+            <ThemeBar mix={mix} className="h-2 max-w-md" />
+            <span aria-hidden className="block text-sm leading-snug text-slate-700">
+              {mix.map((m, i) => (
+                <Fragment key={m.theme.key}>
+                  {i ? " · " : ""}
+                  <span className="inline-block max-w-full">{m.theme.name}</span>
+                </Fragment>
+              ))}
+            </span>
           </span>
-        ))}
+        ) : null}
         {results?.length ? <ResultChips results={results} /> : null}
       </span>
     </Link>

@@ -1,9 +1,6 @@
 /**
- * Auto-sequencing of practice blocks.
- *
- * Used by the importer (blocks may omit `start`) and by the editor's
- * "Pack timings" action. Blocks are processed in list order with one cursor per
- * weapon:
+ * Start times for imported plans in the older, timed format, whose blocks may
+ * omit `start`. Blocks are processed in list order with one cursor per weapon:
  *   - a SHARED block starts when every weapon is free (max of all cursors) and
  *     moves every cursor to its end — shared blocks are synchronization points;
  *   - a WEAPON block starts at the latest cursor of the weapons it covers and
@@ -37,17 +34,4 @@ export function sequenceBlocks<T extends SequencableBlock>(
     }
     return { ...block, start };
   });
-}
-
-/**
- * Re-pack existing blocks: keep the current chronological order but remove
- * gaps/overlaps so each lane runs back-to-back. Returns new start times by id.
- */
-export function packBlocks<T extends SequencableBlock & { id: string; start: number }>(blocks: readonly T[]): Map<string, number> {
-  const ordered = [...blocks].sort((a, b) => a.start - b.start || (a.scope === "shared" ? -1 : 1));
-  // "Alongside" blocks keep their own start; everything else is re-flowed.
-  const sequenced = sequenceBlocks(ordered.map((b) => ({ ...b, start: b.allowOverlap ? b.start : null })));
-  const out = new Map<string, number>();
-  sequenced.forEach((b, i) => out.set(ordered[i].id, b.start));
-  return out;
 }
