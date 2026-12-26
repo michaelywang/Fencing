@@ -174,7 +174,7 @@ export function QuickAdd({ sections, onSaved }: ToolProps) {
             <select id={`${id}-where`} className={fieldClass} value={where} onChange={(e) => edit(setPicked)(e.target.value)}>
               {groups.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.title}
+                  {s.published ? s.title : `${s.title} (not published yet)`}
                 </option>
               ))}
               <option value={NEW_GROUP}>A new group…</option>
