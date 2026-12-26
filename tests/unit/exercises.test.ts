@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   combineMix,
+  countSets,
   doseText,
   emptyBlock,
   groupByTheme,
@@ -15,6 +16,7 @@ import {
   moveTheme,
   patchExercise,
   rollUp,
+  setCount,
   simplifyBlocks,
   themeMix,
   themeOf,
@@ -78,8 +80,19 @@ describe("exercises in the short form", () => {
     const groups = groupByTheme(list);
     expect(groups.map((g) => [g.theme.name, g.count])).toEqual([["Getting warm", 1], ["Footwork", 3], ["Blade work", 1]]);
     expect(groups[1].subs.map((s) => [s.category?.name ?? null, s.exercises.map((e) => e.name)])).toEqual([[null, ["Any footwork"]], ["Lunge", ["Lunge"]], ["Rhythm", ["Mirror"]]]);
-    expect(themeMix(list).map((m) => m.count)).toEqual([1, 3, 1]);
+    expect(themeMix(list).map((m) => m.sets)).toEqual([1, 3, 1]);
     expect(hasWeaponWork(list)).toBe(false);
+  });
+
+  it("counts sets by the number they start with, and one for an exercise without any", () => {
+    const counts = { "3": 3, "3–4": 3, "3-4": 3, "10": 10, x3: 3, "~4": 4, "2 x 4 min": 2, "3 short rounds": 3, "3 sets": 3, "1 round": 1, "": 1, "0": 1, "each side": 1, "5 min": 1, "5'": 1, "30s": 1, "10 minutes": 1, "2:30": 1, "12:30": 1, "1.5": 1, "2027": 1 };
+    expect(Object.fromEntries(Object.keys(counts).map((k) => [k, setCount(k)]))).toEqual(counts);
+    expect([countSets(1), countSets(3), countSets(1240)]).toEqual(["1 set", "3 sets", "1,240 sets"]);
+  });
+
+  it("sizes the color bar by sets, not by the number of exercises", () => {
+    const list = toExercises([ex("a", "March drill", "t-foot", 0, { sets: "10", reps: "1" }), ex("b", "Parry 4", "t-blade", 1, { sets: "3", reps: "10" }), ex("c", "Parry 6", "t-blade", 2)], curriculum);
+    expect(themeMix(list).map((m) => [m.theme.name, m.sets])).toEqual([["Footwork", 10], ["Blade work", 4]]);
   });
 
   it("ignores a subcategory that belongs to another theme", () => {
@@ -199,16 +212,21 @@ describe("rolling practices up by theme", () => {
     practice("m1", "2027-01-06", [ex("a", "Meet warm-up", "t-warm", 0)], { kind: "meet" }),
   ];
 
-  it("counts exercises per theme and keeps the latest version of each", () => {
+  it("adds up the sets of each theme and keeps the latest version of each exercise", () => {
     const r = rollUp(season, curriculum);
-    expect([r.count, r.practices]).toEqual([4, 2]);
-    expect(r.themes.map((t) => [t.theme.name, t.count, t.practices])).toEqual([["Footwork", 3, 2], ["Blade work", 1, 1]]);
+    expect([r.sets, r.count, r.practices]).toEqual([9, 4, 2]);
+    expect(r.themes.map((t) => [t.theme.name, t.sets, t.practices])).toEqual([["Footwork", 8, 2], ["Blade work", 1, 1]]);
     expect(r.themes[0].description).toBe("Footwork in a line.");
     const [rhythm, none] = r.themes[0].categories;
-    expect(rhythm.category?.name).toBe("Rhythm");
+    expect([rhythm.category?.name, rhythm.sets]).toEqual(["Rhythm", 7]);
     expect(rhythm.exercises).toHaveLength(1);
     expect(rhythm.exercises[0]).toMatchObject({ name: "Mirror", sets: "4", times: 2, lastDate: "2027-01-12", lastId: "p2" });
-    expect(none.category).toBeNull();
+    expect([none.category, none.sets]).toEqual([null, 1]);
+  });
+
+  it("puts the theme with the most sets first, also when another has more exercises", () => {
+    const day = practice("p4", "2027-01-13", [ex("a", "Lunge", "t-foot", 0), ex("b", "Recover", "t-foot", 1), ex("c", "Parry 4", "t-blade", 2, { sets: "5" })]);
+    expect(rollUp([day], curriculum).themes.map((t) => [t.theme.name, t.sets])).toEqual([["Blade work", 5], ["Footwork", 2]]);
   });
 
   it("follows one weapon: everyone's exercises plus its own", () => {
@@ -218,13 +236,14 @@ describe("rolling practices up by theme", () => {
 
   it("counts each week, with a row for every current theme", () => {
     const rows = themesByWeek(season, curriculum, ["2027-01-04", "2027-01-11"]);
-    const by = Object.fromEntries(rows.map((r) => [r.theme.name, r.counts]));
-    expect(by).toMatchObject({ Footwork: [2, 1], "Blade work": [0, 1], "Injury prevention": [0, 0] });
+    const by = Object.fromEntries(rows.map((r) => [r.theme.name, r.sets]));
+    expect(by).toMatchObject({ Footwork: [4, 4], "Blade work": [0, 1], "Injury prevention": [0, 0] });
+    expect(rows.find((r) => r.theme.name === "Footwork")?.total).toBe(8);
     expect(by["Old theme"]).toBeUndefined();
   });
 
   it("adds color bars together in the coach's theme order", () => {
     const mixes = season.slice(0, 2).map((p) => themeMix(toExercises(p.blocks, curriculum)));
-    expect(combineMix(mixes, curriculum).map((m) => [m.theme.name, m.count])).toEqual([["Footwork", 3], ["Blade work", 2]]);
+    expect(combineMix(mixes, curriculum).map((m) => [m.theme.name, m.sets])).toEqual([["Footwork", 8], ["Blade work", 2]]);
   });
 });

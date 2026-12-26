@@ -5,7 +5,7 @@ import { DayPlan } from "@/components/plan/PlanGlance";
 import { FilterPills, SectionTitle } from "@/components/hub/bits";
 import { Notice, buttonClass } from "@/components/ui";
 import { formatClock, formatDateMedium, formatMonthYear, monthOf, todayInTimeZone } from "@/lib/dates";
-import { countExercises, themeMix, toExercises } from "@/lib/exercises";
+import { countExercises, countSets, themeMix, toExercises, totalSets } from "@/lib/exercises";
 import { displayTitle } from "@/lib/practice";
 import { logEvents } from "@/lib/practiceLog";
 import { pageTrack } from "@/server/pageTrack";
@@ -32,7 +32,7 @@ export default async function PracticeLogPage({ searchParams }: { searchParams: 
     months.set(name, [...(months.get(name) ?? []), e]);
   }
   const href = (when: string) => `/coach/log?track=${ws.track.id}${when ? `&when=${when}` : ""}`;
-  const total = list.reduce((n, e) => n + toExercises(e.blocks, curriculum).filter((x) => x.name).length, 0);
+  const every = list.flatMap((e) => toExercises(e.blocks, curriculum).filter((x) => x.name));
 
   return (
     <div className="space-y-5">
@@ -56,7 +56,7 @@ export default async function PracticeLogPage({ searchParams }: { searchParams: 
           ]}
         />
         <p className="text-sm tabular-nums text-slate-700">
-          {list.length} {list.length === 1 ? "practice" : "practices"} · {countExercises(total)}
+          {list.length} {list.length === 1 ? "practice" : "practices"} · {countExercises(every.length)} · {countSets(totalSets(every))}
         </p>
       </div>
 

@@ -3,9 +3,9 @@ import { formatMonthDay } from "@/lib/dates";
 import type { WeekRow } from "@/lib/exercises";
 import { ThemeSwatch } from "./ThemeBar";
 
-/** Exercises per theme, week by week. An empty stretch shows what hasn't come back in a while. */
+/** Sets per theme, week by week. An empty stretch shows what hasn't come back in a while. */
 export function ThemeWeeks({ rows, weeks, today, weekHref }: { rows: readonly WeekRow[]; weeks: readonly string[]; today: string; weekHref: (monday: string) => string }) {
-  const max = Math.max(1, ...rows.flatMap((r) => r.counts));
+  const max = Math.max(1, ...rows.flatMap((r) => r.sets));
   const now = weeks.filter((w) => w <= today).length - 1;
   return (
     <div className="relative overflow-x-auto rounded-lg border border-slate-200 bg-white p-3" data-testid="theme-weeks">
@@ -36,7 +36,7 @@ export function ThemeWeeks({ rows, weeks, today, weekHref }: { rows: readonly We
                   {r.theme.name}
                 </span>
               </th>
-              {r.counts.map((n, i) => (
+              {r.sets.map((n, i) => (
                 <td key={weeks[i]} className="keep-color h-7 rounded text-center font-semibold tabular-nums text-slate-900" style={{ background: n ? `color-mix(in srgb, ${r.theme.color} ${Math.round(14 + (n / max) * 36)}%, white)` : "#f1f5f9" }}>
                   {n || <span className="sr-only">0</span>}
                 </td>

@@ -7,7 +7,7 @@ Every earlier address still works. No stored practice was rewritten.
 - A practice is a list of exercises. Each one has a **theme**, an optional **subcategory**, a **name**, an optional one-line **description**, **sets**, **reps** and an optional **footnote** that says what one rep is ("1 rep = the width of the gym, once for each partner").
 - Students see one color bar for the night and one colored section per theme. Home and the week, month and season views carry the same colors.
 - Practices from the older, timed format show in the same short form. Coaches still have the longer text, and *simplify this practice* turns one into the new form (with Undo).
-- Minutes, intensity, steps, cues, drawings and curriculum levels are no longer shown or asked for. One count is used everywhere: exercises per theme.
+- Minutes, intensity, steps, cues, drawings and curriculum levels are no longer shown or asked for. One count is used everywhere: sets per theme.
 - New public page **Practices**: what the team worked on, by theme, subcategory and week.
 
 **For coaches**

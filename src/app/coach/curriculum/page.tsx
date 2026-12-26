@@ -17,8 +17,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     const end = diffDays(season.startDate, season.endDate) > 390 ? addDays(season.startDate, 390) : season.endDate;
     const roll = rollUp(await listEvents({ trackId: ws.track.id, from: season.startDate, to: end }), await getCurriculum());
     for (const t of roll.themes) {
-      if (t.theme.id) counts[t.theme.id] = t.count;
-      for (const c of t.categories) if (c.category) counts[c.category.id] = c.count;
+      if (t.theme.id) counts[t.theme.id] = t.sets;
+      for (const c of t.categories) if (c.category) counts[c.category.id] = c.sets;
     }
   }
   return <ThemesPage counts={counts} trackName={ws?.track.name ?? null} />;

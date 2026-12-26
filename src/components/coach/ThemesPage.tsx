@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api-client";
 import { readableOn } from "@/lib/appearance";
 import { THEME_COLORS, THEME_WEAPONS, THEME_WEAPON_LABEL, type Curriculum, type CurriculumCategory, type CurriculumTheme, type ThemeWeapon } from "@/lib/curriculum";
-import { countExercises } from "@/lib/exercises";
+import { countSets } from "@/lib/exercises";
 import { useCurriculum } from "@/components/CurriculumContext";
 import { ColorSwatches } from "@/components/curriculum/ColorSwatches";
 import { NewThemeDialog } from "@/components/curriculum/NewThemeDialog";
@@ -13,7 +13,7 @@ import { ThemeSwatch } from "@/components/plan/ThemeBar";
 import { Button, cx, inputClass } from "@/components/ui";
 import { Modal, useToast } from "./CoachContext";
 
-/** Exercises this season, by theme id and by subcategory id. */
+/** Sets this season, by theme id and by subcategory id. */
 export type ThemeCounts = Record<string, number>;
 
 /**
@@ -155,7 +155,7 @@ function ThemeCard({ theme: t, counts, trackName, up, down }: { theme: Curriculu
       </div>
       <div className="space-y-2.5 px-3 py-2.5">
         {t.description ? <p className="whitespace-pre-line text-sm leading-snug text-slate-700">{t.description}</p> : null}
-        {trackName ? <p className="text-sm font-semibold tabular-nums text-slate-900">{n ? `${countExercises(n)} this season` : "Not used yet this season"}</p> : null}
+        {trackName ? <p className="text-sm font-semibold tabular-nums text-slate-900">{n ? `${countSets(n)} this season` : "Not used yet this season"}</p> : null}
         <ul className="flex flex-wrap gap-1.5" aria-label={`Subcategories of ${t.name}`}>
           {subs.map((c, i) =>
             sub === c.id ? (
@@ -195,12 +195,12 @@ function ThemeCard({ theme: t, counts, trackName, up, down }: { theme: Curriculu
           </details>
         ) : null}
       </div>
-      {editing ? <EditTheme theme={t} used={n} onClose={() => setEditing(false)} /> : null}
+      {editing ? <EditTheme theme={t} onClose={() => setEditing(false)} /> : null}
     </li>
   );
 }
 
-function EditTheme({ theme: t, used, onClose }: { theme: CurriculumTheme; used: number; onClose: () => void }) {
+function EditTheme({ theme: t, onClose }: { theme: CurriculumTheme; onClose: () => void }) {
   const [name, setName] = useState(t.name);
   const [description, setDescription] = useState(t.description);
   const [color, setColor] = useState(t.color);
@@ -229,9 +229,7 @@ function EditTheme({ theme: t, used, onClose }: { theme: CurriculumTheme; used: 
         <ColorSwatches label="Color" value={color} onChange={setColor} options={THEME_COLORS} />
         <TextArea label="What it means" hint="(optional, students see it on the Practices page)" rows={2} value={description} onChange={setDescription} placeholder="One sentence is enough." />
         <SelectField label="For" value={weapon} onChange={setWeapon} options={THEME_WEAPONS.map((w) => ({ value: w, label: w === "all" ? "Everyone" : `${THEME_WEAPON_LABEL[w]} only` }))} />
-        <p className="text-xs text-slate-600">
-          Archive a theme you no longer plan with. {used ? `The ${countExercises(used)} filed under it this season keep it.` : "Practices that already use it keep it."}
-        </p>
+        <p className="text-xs text-slate-600">Archive a theme you no longer plan with. Practices that already use it keep it.</p>
       </div>
     </Modal>
   );

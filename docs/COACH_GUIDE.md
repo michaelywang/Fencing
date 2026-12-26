@@ -73,7 +73,7 @@ Themes are the headings and colors of every practice. The eight that come with t
 
 - **Students:** *Practices* on the public site adds up what the team worked on, by theme and subcategory, for the season, the month or the week. Each exercise links to the last practice that had it.
 - **Coaches:** the same roll-up is under the calendar on *Week* and *Month*. *Season* adds a table of themes by week, so you can see what hasn't come back in a while.
-- **How it counts:** every exercise in every practice counts once. Canceled practices and exercises you marked as skipped don't count.
+- **How it counts:** sets, for each theme. The number at the start of *Sets* is used: `3`, `3–4` and `3 rounds` are all three. An exercise without a number, or with a time such as `5 min`, is one set. Canceled practices and exercises you marked as skipped don't count.
 - **Practice log** (*More*) lists every practice, drafts and private notes included. **Download spreadsheet** gives one row per exercise for Excel, Numbers or Google Sheets.
 
 ## Team Hub: what families see
