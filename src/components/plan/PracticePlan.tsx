@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useCurriculum } from "@/components/CurriculumContext";
-import { countExercises, forWeapon, groupByTheme, hasWeaponWork, themeMix, toExercises, type Exercise } from "@/lib/exercises";
+import { countExercises, countSets, forWeapon, groupByTheme, hasWeaponWork, themeMix, toExercises, totalSets, type Exercise } from "@/lib/exercises";
 import type { ViewEvent } from "@/lib/view";
 import type { WeaponFilter } from "@/lib/weapons";
 import { ExerciseTable } from "./ExerciseTable";
@@ -56,7 +56,9 @@ export function PracticePlan({ event, initialWeapon = "all", rememberWeapon, coa
       <div className="space-y-2.5 rounded-lg border border-slate-200 bg-white px-3 py-3 shadow-sm sm:px-4 print:shadow-none">
         <div className="flex items-baseline justify-between gap-3">
           <h3 className="font-display text-xl font-bold uppercase leading-tight tracking-tight text-gl-blue">At a glance</h3>
-          <p className="text-sm font-semibold text-slate-700">{countExercises(list.length)}</p>
+          <p className="text-sm font-semibold text-slate-700">
+            {countExercises(list.length)} · {countSets(totalSets(list))}
+          </p>
         </div>
         <ThemeBar mix={mix} />
         <ThemeKey mix={mix} jump />

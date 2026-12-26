@@ -43,8 +43,7 @@ export function DayPlan({ list, tags = true }: { list: readonly Exercise[]; tags
               const dose = doseText(e);
               return (
                 <span key={e.id} className={cx("block py-0.5 text-sm leading-snug text-slate-900", e.done === false && "text-slate-500 line-through")}>
-                  {e.name}
-                  {dose ? <span className="tabular-nums text-slate-600"> {dose}</span> : null}
+                  {e.name} {dose ? <span className={cx("tabular-nums text-slate-600", dose.length <= 16 && "whitespace-nowrap")}>{dose}</span> : null}
                   {tags ? e.weapons.map((w) => <WeaponTag key={w} weapon={w} abbr className="ml-1" />) : null}
                 </span>
               );

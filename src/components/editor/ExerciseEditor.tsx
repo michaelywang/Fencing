@@ -8,6 +8,7 @@ import { formatMonthDay } from "@/lib/dates";
 import {
   blockFromText,
   countExercises,
+  countSets,
   doseText,
   emptyBlock,
   groupByTheme,
@@ -23,6 +24,7 @@ import {
   themeMix,
   themePatch,
   toExercises,
+  totalSets,
   type Exercise,
   type ThemeGroup,
 } from "@/lib/exercises";
@@ -192,7 +194,9 @@ export function ExerciseEditor({ doc, update, eventId, trackId }: { doc: EventDo
         <div className="space-y-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2.5">
           <p className="flex items-baseline justify-between text-sm">
             <strong className="text-slate-900">At a glance</strong>
-            <span className="tabular-nums text-slate-600">{countExercises(written.length)}</span>
+            <span className="tabular-nums text-slate-600">
+              {countExercises(written.length)} · {countSets(totalSets(written))}
+            </span>
           </p>
           <ThemeBar mix={themeMix(written)} />
         </div>
@@ -202,11 +206,12 @@ export function ExerciseEditor({ doc, update, eventId, trackId }: { doc: EventDo
         const last = g.subs.at(-1)?.exercises.at(-1) ?? null;
         const lastTime = g.theme.id && g.count === 1 && draft && g.subs[0].exercises[0].id === draft.block.id && known.data ? lastWithTheme(known.data, g.theme.id, doc.date) : null;
         const named = g.subs.filter((s) => s.category).length;
+        const mine = written.filter((e) => e.theme.key === g.theme.key);
         return (
           <section key={g.theme.key} aria-label={g.theme.name} className="rounded-lg border border-slate-300 bg-white" data-testid="theme-section">
             <header className="flex items-center gap-2 rounded-t-[7px] py-1.5 pl-3 pr-1.5" style={{ background: g.theme.color, color: readableOn(g.theme.color) }}>
               <h3 className="min-w-0 flex-1 font-display text-xl font-bold uppercase leading-tight tracking-tight">{g.theme.name}</h3>
-              <span className="shrink-0 text-sm font-semibold tabular-nums">{written.filter((e) => e.theme.key === g.theme.key).length || ""}</span>
+              {mine.length ? <span className="shrink-0 text-sm font-semibold tabular-nums">{countSets(totalSets(mine))}</span> : null}
               {groups.length > 1 ? (
                 <span className="flex shrink-0">
                   <Arrow label={`Move ${g.theme.name} up`} dir={-1} disabled={gi === 0} onClick={() => setBlocks((bs) => moveTheme(bs, g.theme.key, -1, curriculum))} onColor />

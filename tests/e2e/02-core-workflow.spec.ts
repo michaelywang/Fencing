@@ -53,7 +53,7 @@ test("a coach writes a practice in themes, sets and reps, mostly from the keyboa
   await page.keyboard.press("Escape");
   await expect(form).toHaveCount(0);
   await expect(panel.getByTestId("theme-section")).toHaveCount(2);
-  await expect(panel.getByText("3 exercises")).toBeVisible();
+  await expect(panel.getByText("3 exercises · 6 sets")).toBeVisible();
 
   // Details and a private note.
   await panel.getByRole("tab", { name: "Details" }).click();
@@ -83,7 +83,7 @@ test("students read it without an account and never see private notes", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Original theme");
   await expect(page.getByText("Meet at the Gold Gym doors.")).toBeVisible();
   await expect(page.getByText("December practice posted")).toBeVisible(); // public change note
-  await expect(page.getByRole("img", { name: "Themes: Footwork and distance, 2 exercises; Blade work, 1 exercise" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Themes: Footwork and distance, 5 sets; Blade work, 1 set" })).toBeVisible();
 
   // Theme, subcategory, exercise, sets and reps, with the footnote saying what a rep is.
   const footwork = page.getByRole("region", { name: "Footwork and distance" });

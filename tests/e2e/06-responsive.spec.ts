@@ -88,7 +88,7 @@ for (const [name, device] of Object.entries(SIZES)) {
       const plan = page.getByTestId("practice-plan");
       for (const x of practice.blocks) await expect(plan.getByRole("rowheader").filter({ hasText: x.title }).first()).toBeVisible();
       const last = plan.getByRole("list", { name: "Themes" }).getByRole("link").last();
-      const theme = (await last.textContent())!.replace(/\d+ exercises?$/, "").trim();
+      const theme = (await last.textContent())!.replace(/\d+ sets?$/, "").trim();
       await last.click();
       await expect(page.getByRole("region", { name: theme })).toBeInViewport();
       await expectNoHorizontalScroll(page);

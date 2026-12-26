@@ -84,7 +84,7 @@ export interface ViewEvent {
   meet: PublicMeet | null;
   links: Array<{ label: string; url: string }>;
   blocks: ViewBlock[];
-  /** Exercises per theme, for the color bar on cards and lists. */
+  /** Sets per theme, for the color bar on cards and lists. */
   mix?: MixPart[];
   /** Public change notice (e.g. a quick logistics update). */
   notice?: PublicNotice | null;

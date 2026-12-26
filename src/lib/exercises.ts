@@ -313,18 +313,29 @@ export function groupByTheme(list: readonly Exercise[]): ThemeGroup[] {
 /** The order the grouped view shows, as one flat list. */
 export const inGroupOrder = (list: readonly Exercise[]): Exercise[] => groupByTheme(list).flatMap((g) => g.subs.flatMap((s) => s.exercises));
 
+// ---------------------------------------------------------------------------
+// Sets: how much of a practice, a week or a season a theme had
+// ---------------------------------------------------------------------------
+/** The number that sets start with: "3", "3–4", "x3", "3 rounds" or "3 x 5 min", but not a time like "5 min", "5'" or "2:30". */
+const SETS = /^[x~]?\s*(\d{1,3})(?![\d:.,'’′"″]|\s*(?:s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)\b)/i;
+
+/** How many sets an exercise counts for. A range counts as its lower number, and an exercise without a number as one set. */
+export const setCount = (sets: string): number => Math.max(1, Number(SETS.exec(sets.trim())?.[1] ?? 1));
+
+export const totalSets = (list: readonly Pick<Exercise, "sets">[]): number => list.reduce((n, e) => n + setCount(e.sets), 0);
+
 export interface MixPart {
   theme: ThemeRef;
-  count: number;
+  sets: number;
 }
 
-/** How many exercises each theme has, in practice order (for the color bar). */
-export const themeMix = (list: readonly Exercise[]): MixPart[] => groupByTheme(list).map((g) => ({ theme: g.theme, count: g.count }));
+/** How many sets each theme has, in practice order (for the color bar). */
+export const themeMix = (list: readonly Exercise[]): MixPart[] => groupByTheme(list).map((g) => ({ theme: g.theme, sets: totalSets(g.subs.flatMap((s) => s.exercises)) }));
 
 /** Several practices as one bar. Themes keep the coach's own order, so bars of different weeks can be compared. */
 export function combineMix(mixes: readonly (readonly MixPart[])[], curriculum: Curriculum | null | undefined): MixPart[] {
   const out = new Map<string, MixPart>();
-  for (const m of mixes.flat()) out.set(m.theme.key, { theme: m.theme, count: m.count + (out.get(m.theme.key)?.count ?? 0) });
+  for (const m of mixes.flat()) out.set(m.theme.key, { theme: m.theme, sets: m.sets + (out.get(m.theme.key)?.sets ?? 0) });
   const order = new Map((curriculum?.themes ?? []).map((t) => [t.id, THEME_WEAPONS.indexOf(t.weapon) * 1000 + t.sortOrder]));
   return [...out.values()].sort((a, b) => (order.get(a.theme.key) ?? 1e6) - (order.get(b.theme.key) ?? 1e6) || a.theme.name.localeCompare(b.theme.name));
 }
@@ -350,20 +361,21 @@ export interface RolledExercise extends ExerciseText {
 }
 export interface RolledCategory {
   category: { id: string; name: string } | null;
-  count: number;
+  sets: number;
   exercises: RolledExercise[];
 }
 export interface RolledTheme {
   /** What the theme means, in the coach's words. */
   description: string;
   theme: ThemeRef;
-  /** Exercises done in this theme; one that comes back in another practice counts again. */
-  count: number;
+  sets: number;
   practices: number;
   categories: RolledCategory[];
 }
 export interface RollUp {
   themes: RolledTheme[];
+  sets: number;
+  /** Exercises done; one that comes back in another practice counts again. */
   count: number;
   practices: number;
 }
@@ -374,11 +386,12 @@ const PRACTICE_KINDS = new Set(["practice", "recovery"]);
 const counted = (ev: PracticeLike, curriculum: Curriculum | null | undefined, weapon: WeaponFilter): Exercise[] =>
   ev.status === "canceled" || !PRACTICE_KINDS.has(ev.kind) ? [] : forWeapon(toExercises(ev.blocks, curriculum), weapon).filter((e) => e.name && e.done !== false);
 
-/** Themes ranked by how many exercises they had. Canceled practices and exercises logged as skipped don't count. */
+/** Themes ranked by how many sets they had. Canceled practices and exercises logged as skipped don't count. */
 export function rollUp(events: readonly PracticeLike[], curriculum: Curriculum | null | undefined, weapon: WeaponFilter = "all"): RollUp {
   const themes = new Map<string, RolledTheme>();
   const seen = new Map<string, Set<string>>();
   const about = new Map((curriculum?.themes ?? []).map((t) => [t.id, t.description]));
+  let sets = 0;
   let count = 0;
   let practices = 0;
   for (const ev of [...events].sort((a, b) => a.date.localeCompare(b.date))) {
@@ -386,17 +399,19 @@ export function rollUp(events: readonly PracticeLike[], curriculum: Curriculum |
     if (!list.length) continue;
     practices++;
     for (const e of list) {
+      const n = setCount(e.sets);
+      sets += n;
       count++;
       let t = themes.get(e.theme.key);
       if (!t) {
-        themes.set(e.theme.key, (t = { theme: e.theme, description: about.get(e.theme.id ?? "") ?? "", count: 0, practices: 0, categories: [] }));
+        themes.set(e.theme.key, (t = { theme: e.theme, description: about.get(e.theme.id ?? "") ?? "", sets: 0, practices: 0, categories: [] }));
         seen.set(e.theme.key, new Set());
       }
-      t.count++;
+      t.sets += n;
       seen.get(e.theme.key)!.add(ev.id);
       let c = t.categories.find((x) => (x.category?.id ?? null) === (e.category?.id ?? null));
-      if (!c) t.categories.push((c = { category: e.category, count: 0, exercises: [] }));
-      c.count++;
+      if (!c) t.categories.push((c = { category: e.category, sets: 0, exercises: [] }));
+      c.sets += n;
       const prev = c.exercises.find((x) => norm(x.name) === norm(e.name));
       const text = { name: e.name, description: e.description, sets: e.sets, reps: e.reps, repsNote: e.repsNote, links: e.links };
       if (prev) {
@@ -407,34 +422,35 @@ export function rollUp(events: readonly PracticeLike[], curriculum: Curriculum |
   }
   for (const [key, t] of themes) {
     t.practices = seen.get(key)!.size;
-    t.categories.sort((a, b) => Number(!a.category) - Number(!b.category) || b.count - a.count || (a.category?.name ?? "").localeCompare(b.category?.name ?? ""));
+    t.categories.sort((a, b) => Number(!a.category) - Number(!b.category) || b.sets - a.sets || (a.category?.name ?? "").localeCompare(b.category?.name ?? ""));
     for (const c of t.categories) c.exercises.sort((a, b) => b.lastDate.localeCompare(a.lastDate) || b.times - a.times || a.name.localeCompare(b.name));
   }
-  return { themes: [...themes.values()].sort((a, b) => b.count - a.count || a.theme.name.localeCompare(b.theme.name)), count, practices };
+  return { themes: [...themes.values()].sort((a, b) => b.sets - a.sets || a.theme.name.localeCompare(b.theme.name)), sets, count, practices };
 }
 
 export interface WeekRow {
   theme: ThemeRef;
   /** One number per week. */
-  counts: number[];
+  sets: number[];
   total: number;
 }
 
 /**
- * Exercises per theme and week. `weeks` are the first days of the weeks, in
+ * Sets per theme and week. `weeks` are the first days of the weeks, in
  * order. Every current theme for everyone has a row, also when it wasn't used.
  */
 export function themesByWeek(events: readonly PracticeLike[], curriculum: Curriculum | null | undefined, weeks: readonly string[], weapon: WeaponFilter = "all"): WeekRow[] {
   const rows = new Map<string, WeekRow>();
-  const row = (theme: ThemeRef) => rows.get(theme.key) ?? rows.set(theme.key, { theme, counts: weeks.map(() => 0), total: 0 }).get(theme.key)!;
+  const row = (theme: ThemeRef) => rows.get(theme.key) ?? rows.set(theme.key, { theme, sets: weeks.map(() => 0), total: 0 }).get(theme.key)!;
   for (const t of curriculum?.themes ?? []) if (t.weapon === "all" && !t.archived) row(refOf(t));
   for (const ev of events) {
     const week = weeks.filter((w) => w <= ev.date).length - 1;
     if (week < 0) continue;
     for (const e of counted(ev, curriculum, weapon)) {
       const r = row(e.theme);
-      r.counts[week]++;
-      r.total++;
+      const n = setCount(e.sets);
+      r.sets[week] += n;
+      r.total += n;
     }
   }
   return [...rows.values()];
@@ -617,4 +633,6 @@ export function doseText(e: Pick<ExerciseText, "sets" | "reps">): string {
   return /^\d+$/.test(reps) ? `${reps}\u00a0${reps === "1" ? "rep" : "reps"}` : reps;
 }
 
-export const countExercises = (n: number): string => `${n} ${n === 1 ? "exercise" : "exercises"}`;
+const amount = (n: number, one: string, more: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : more}`;
+export const countExercises = (n: number): string => amount(n, "exercise", "exercises");
+export const countSets = (n: number): string => amount(n, "set", "sets");

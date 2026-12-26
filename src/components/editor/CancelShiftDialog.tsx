@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "@/lib/api-client";
 import { addDays, formatClockRange, formatDateMedium } from "@/lib/dates";
-import { countExercises } from "@/lib/exercises";
+import { countSets, type MixPart } from "@/lib/exercises";
 import { shiftSteps, type PlanBrief, type ShiftDay, type ShiftPreview, type ShiftResult } from "@/lib/shift";
 import type { EventRecord } from "@/lib/view";
 import { Modal } from "@/components/coach/CoachContext";
@@ -276,15 +276,16 @@ function Radio({ name, checked, onChange, label, hint }: { name: string; checked
   );
 }
 
+const setsIn = (mix: readonly MixPart[]) => mix.reduce((n, m) => n + m.sets, 0);
+
 function ThemeLine({ plan }: { plan: PlanBrief }) {
-  const count = plan.mix.reduce((n, m) => n + m.count, 0);
   return (
     <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600">
-      <span>{countExercises(count)}</span>
+      <span>{countSets(setsIn(plan.mix))}</span>
       {plan.mix.slice(0, 5).map((m) => (
         <span key={m.theme.key} className="inline-flex items-center gap-1">
           <ThemeSwatch color={m.theme.color} className="h-2.5 w-2.5" />
-          {m.theme.name} {m.count}
+          {m.theme.name} {m.sets}
         </span>
       ))}
     </span>
@@ -381,7 +382,7 @@ function ComparisonTable({
       </table>
       {mode === "shift" && dropped ? (
         <p className="border-t border-slate-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-900" data-testid="dropped-plan">
-          <strong>Drops out:</strong> “{dropped.plan.title}” (was {shortDay(dropped.date)}), {countExercises(dropped.plan.mix.reduce((n, m) => n + m.count, 0))}.
+          <strong>Drops out:</strong> “{dropped.plan.title}” (was {shortDay(dropped.date)}), {countSets(setsIn(dropped.plan.mix))}.
         </p>
       ) : null}
     </div>

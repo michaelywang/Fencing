@@ -7,7 +7,7 @@ import { useSyncedState } from "@/components/hooks";
 import { api, ApiError } from "@/lib/api-client";
 import { addDays, formatClock, formatDateMedium, formatWeekRange, startOfWeek } from "@/lib/dates";
 import { PLAN_KINDS } from "@/lib/constants";
-import { countExercises, hasWeaponWork, rollUp, themeMix, toExercises, type Exercise } from "@/lib/exercises";
+import { countExercises, countSets, hasWeaponWork, rollUp, themeMix, toExercises, totalSets, type Exercise } from "@/lib/exercises";
 import { displayTitle } from "@/lib/practice";
 import { fromRecord, type EventRecord, type ViewEvent } from "@/lib/view";
 import { parseWeaponFilter } from "@/lib/weapons";
@@ -203,7 +203,9 @@ function CoachEventHeader({
           {plan.length ? (
             <>
               <ThemeBar mix={themeMix(plan)} className="h-1.5" />
-              <p className="text-slate-600">{countExercises(plan.length)}</p>
+              <p className="text-slate-600">
+                {countExercises(plan.length)} · {countSets(totalSets(plan))}
+              </p>
             </>
           ) : (
             <button type="button" onClick={onOpen} className="text-left font-semibold text-gl-blue underline-offset-2 hover:underline">

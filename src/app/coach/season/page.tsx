@@ -51,9 +51,9 @@ export default async function CoachSeasonPage({ searchParams }: { searchParams: 
               <h2 id="by-theme" className="text-lg font-bold text-slate-900">
                 The season by theme
               </h2>
-              <p className="text-sm text-slate-600">Held and planned practices together. Exercises you marked as skipped don’t count.</p>
+              <p className="text-sm text-slate-600">Sets for each theme, held and planned practices together. Exercises you marked as skipped don’t count.</p>
             </div>
-            {split ? <FilterPills label="Count exercises for" options={(["all", ...WEAPONS] as const).map((w) => ({ label: w === "all" ? "Everyone" : WEAPON_LABEL[w], href: `/coach/season?${t.slice(1)}${w === "all" ? "" : `&weapon=${w}`}`, active: w === weapon }))} /> : null}
+            {split ? <FilterPills label="Count sets for" options={(["all", ...WEAPONS] as const).map((w) => ({ label: w === "all" ? "Everyone" : WEAPON_LABEL[w], href: `/coach/season?${t.slice(1)}${w === "all" ? "" : `&weapon=${w}`}`, active: w === weapon }))} /> : null}
           </div>
           <ThemeWeeks rows={themesByWeek(events, curriculum, weeks, weapon)} weeks={weeks} today={today} weekHref={(d) => `/coach/week?d=${d}${t}`} />
           <ThemeRollUp roll={roll} eventHref={(id) => `/coach/e/${id}?${t.slice(1)}`} />

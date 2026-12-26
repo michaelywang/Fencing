@@ -79,7 +79,7 @@ export interface PlanBrief {
   title: string;
   theme: string;
   kind: EventKind;
-  /** Exercises per theme, in practice order. */
+  /** Sets per theme, in practice order. */
   mix: MixPart[];
 }
 

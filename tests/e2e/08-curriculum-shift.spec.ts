@@ -16,7 +16,7 @@ test("a new subcategory made while planning adds up in the week, on the Practice
 
   await page.goto(`/coach/week?d=2027-02-16&track=${trackId}&e=${ev.id}`);
   const roll = page.getByRole("region", { name: "This week by theme" });
-  await expect(roll.getByText("2 exercises in 1 practice")).toBeVisible();
+  await expect(roll.getByText("4 sets · 2 exercises in 1 practice")).toBeVisible();
 
   // File the foil exercise under a theme, and add a subcategory on the spot.
   const panel = page.getByRole("complementary", { name: "Event details" });
@@ -36,10 +36,10 @@ test("a new subcategory made while planning adds up in the week, on the Practice
   await expect(blade.getByText("3 × 10")).toBeVisible();
   const weapon = page.getByRole("group", { name: "Weapon", exact: true });
   await weapon.getByRole("button", { name: "Saber" }).click();
-  await expect(roll.getByText("1 exercise in 1 practice")).toBeVisible();
+  await expect(roll.getByText("1 set · 1 exercise in 1 practice")).toBeVisible();
   await expect(roll.getByText("Blade work")).toHaveCount(0);
   await weapon.getByRole("button", { name: "Foil" }).click();
-  await expect(roll.getByText("2 exercises in 1 practice")).toBeVisible();
+  await expect(roll.getByText("4 sets · 2 exercises in 1 practice")).toBeVisible();
 
   // Publish; students see the theme and the subcategory.
   await panel.getByRole("button", { name: "Publish", exact: true }).click();
@@ -73,7 +73,7 @@ test("renaming and recoloring a theme changes the practices that already use it"
 
   await page.reload();
   const card = page.getByTestId("theme-card").filter({ hasText: "Mental game" });
-  await expect(card.getByText("1 exercise this season")).toBeVisible();
+  await expect(card.getByText("1 set this season")).toBeVisible();
 
   // Subcategories can be typed one after another, without waiting for each save.
   await card.getByRole("button", { name: "+ Subcategory" }).click();
