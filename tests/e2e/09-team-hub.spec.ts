@@ -201,11 +201,12 @@ test("unpublished sections and private notes never reach the public", async ({ b
   await expect(todo).toContainText("NOTE-MARKER");
   for (const path of [...PUBLIC_PAGES, ...DATA_ROUTES]) expect((await publicRequest(request, path)).text, path).not.toMatch(/SECTION-MARKER|NOTE-MARKER|Add next season/);
   await page.getByRole("button", { name: "Publish Tryouts" }).click();
+  await expect(page.getByRole("button", { name: "Unpublish Tryouts" })).toBeVisible(); // saved
   await family.goto("/guide");
   await expect(family.getByText("SECTION-MARKER text")).toBeVisible();
   expect(await family.content()).not.toContain("NOTE-MARKER");
   await page.getByRole("button", { name: "Unpublish Tryouts" }).click();
-  await expect(page.getByRole("button", { name: "Publish Tryouts" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Publish Tryouts", exact: true })).toBeVisible(); // "Unpublish…" matches without `exact`
   expect((await publicRequest(request, "/guide")).text).not.toContain("SECTION-MARKER");
   await page.context().close();
 });
