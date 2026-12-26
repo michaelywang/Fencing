@@ -1,21 +1,18 @@
-import { CanceledBadge, DemoBadge, EventTypeBadge, IntensityBadge, KIND_BORDER, PublicationBadge, TentativeBadge, WeaponTag } from "@/components/badges";
+import { CanceledBadge, DemoBadge, EventTypeBadge, KIND_BORDER, PublicationBadge, TentativeBadge } from "@/components/badges";
+import { ThemeBar } from "@/components/plan/ThemeBar";
 import { cx } from "@/components/ui";
 import { formatClock } from "@/lib/dates";
 import { displayTitle } from "@/lib/practice";
-import { PLAN_KINDS } from "@/lib/constants";
 import type { ViewEvent } from "@/lib/view";
-import { WEAPONS, type WeaponFilter } from "@/lib/weapons";
 
-/** Compact calendar card: time, type, theme, intensity, (coach) publication status, weapon summaries. */
-export function EventCardBody({ event, weapon = "all", showStatus, dense }: { event: ViewEvent; weapon?: WeaponFilter; showStatus?: boolean; dense?: boolean }) {
+/** Compact calendar card: time, type, title, the theme colors of a practice and, for coaches, whether it is published. */
+export function EventCardBody({ event, showStatus, dense }: { event: ViewEvent; showStatus?: boolean; dense?: boolean }) {
   const canceled = event.status === "canceled";
-  const isPlan = PLAN_KINDS.includes(event.kind);
-  const summaries = isPlan ? WEAPONS.filter((w) => (weapon === "all" || weapon === w) && event.weaponSummaries[w]) : [];
-  const title = event.kind === "practice" && event.theme ? event.theme : displayTitle(event);
+  const title = displayTitle(event);
   return (
     <span className="block min-w-0">
       <span className="flex flex-wrap items-center gap-1">
-        <span className="text-[11px] font-bold text-slate-900">{event.startTime ? formatClock(event.startTime, { compact: true }) : "All day"}</span>
+        <span className="text-xs font-bold text-slate-900">{event.startTime ? formatClock(event.startTime, { compact: true }) : "All day"}</span>
         <EventTypeBadge kind={event.kind} compact />
         {canceled ? <CanceledBadge /> : null}
         {event.confirmation === "tentative" ? <TentativeBadge /> : null}
@@ -27,23 +24,9 @@ export function EventCardBody({ event, weapon = "all", showStatus, dense }: { ev
         {showStatus && event.publication ? <PublicationBadge state={event.publication} /> : null}
         {event.isDemo && !dense ? <DemoBadge /> : null}
       </span>
-      <span className={cx("mt-0.5 block text-[13px] font-semibold leading-tight text-slate-900", dense ? "line-clamp-1" : "line-clamp-2", canceled && "line-through")}>{title}</span>
-      {event.meet?.busDepart && !canceled ? <span className="block text-[11px] text-slate-700">Bus {formatClock(event.meet.busDepart, { compact: true })}</span> : null}
-      {event.intensity ? (
-        <span className="block">
-          <IntensityBadge level={event.intensity} compact={dense} />
-        </span>
-      ) : null}
-      {summaries.length && !canceled ? (
-        <span className="mt-0.5 block space-y-0.5">
-          {summaries.map((w) => (
-            <span key={w} className="flex min-w-0 items-center gap-1 text-[11px] leading-4 text-slate-700">
-              <WeaponTag weapon={w} abbr />
-              <span className="truncate">{event.weaponSummaries[w]}</span>
-            </span>
-          ))}
-        </span>
-      ) : null}
+      <span className={cx("mt-0.5 block text-sm font-semibold leading-tight text-slate-900", dense ? "line-clamp-1" : "line-clamp-2", canceled && "line-through")}>{title}</span>
+      {event.meet?.busDepart && !canceled ? <span className="block text-xs text-slate-700">Bus {formatClock(event.meet.busDepart, { compact: true })}</span> : null}
+      {event.mix?.length && !canceled ? <ThemeBar mix={event.mix} className="mb-0.5 mt-1.5 h-1.5" /> : null}
     </span>
   );
 }

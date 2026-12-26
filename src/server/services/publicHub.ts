@@ -123,7 +123,7 @@ export async function getUrgentPosts(now: Date = new Date(), db: DbOrTx = getDb(
 // ---------------------------------------------------------------------------
 export async function getPublicSections(page: HubPage, db: DbOrTx = getDb()): Promise<PublicSection[]> {
   return db
-    .select({ key: pageSections.key, title: pageSections.title, body: pageSections.body, links: pageSections.links, videos: pageSections.videos, diagrams: pageSections.diagrams })
+    .select({ key: pageSections.key, title: pageSections.title, body: pageSections.body, links: pageSections.links, videos: pageSections.videos, exercises: pageSections.exercises, diagrams: pageSections.diagrams })
     .from(pageSections)
     .where(and(eq(pageSections.page, page), eq(pageSections.published, true)))
     .orderBy(asc(pageSections.sortOrder), asc(pageSections.title));

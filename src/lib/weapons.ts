@@ -22,11 +22,6 @@ export const WEAPON_ABBR: Record<Weapon, string> = {
   saber: "S",
 };
 
-export const LANE_LABEL: Record<Lane, string> = {
-  shared: "Shared",
-  ...WEAPON_LABEL,
-};
-
 /**
  * Tailwind utility classes per lane. Tailwind generates `bg-foil`, `text-foil-ink`
  * etc. from the `--color-*` variables declared in globals.css.

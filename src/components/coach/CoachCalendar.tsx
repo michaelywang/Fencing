@@ -10,18 +10,17 @@ import { addMonths, formatDateMedium, formatMonthYear, monthKey } from "@/lib/da
 import { EVENT_KINDS, EVENT_KIND_LABEL, type EventKind } from "@/lib/constants";
 import { displayTitle } from "@/lib/practice";
 import { toCard, type EventRecord, type ViewEvent } from "@/lib/view";
-import { parseWeaponFilter, type WeaponFilter } from "@/lib/weapons";
 import { MonthView, type DayCellProps } from "@/components/calendar/MonthView";
 import { EventCardBody, cardFrameClass } from "@/components/calendar/EventCard";
 import type { PhaseLite } from "@/components/calendar/phases";
-import { WeaponFilterControl } from "@/components/plan/WeaponFilter";
+import { useCurriculum } from "@/components/CurriculumContext";
+import { ThemeRollUp } from "@/components/plan/ThemeRollUp";
+import type { RollUp } from "@/lib/exercises";
 import { buttonClass, cx } from "@/components/ui";
 import { useCoach, useToast } from "./CoachContext";
 import { EventPanel } from "./EventPanel";
 import { NewEventButton } from "./NewEventButton";
 import { ClearDialog } from "./ClearDialog";
-import { ThemeTally } from "@/components/curriculum/ThemeTally";
-import type { Tallies } from "@/lib/curriculum";
 import { useTrack } from "./TrackBar";
 
 function DroppableDay({ date, children, className }: DayCellProps) {
@@ -33,7 +32,7 @@ function DroppableDay({ date, children, className }: DayCellProps) {
   );
 }
 
-function DraggableCard({ event, weapon, selected, dense, onOpen }: { event: ViewEvent; weapon: WeaponFilter; selected: boolean; dense: boolean; onOpen: () => void }) {
+function DraggableCard({ event, selected, dense, onOpen }: { event: ViewEvent; selected: boolean; dense: boolean; onOpen: () => void }) {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: `event:${event.id}`, data: { event } });
   return (
     <div ref={setNodeRef} {...listeners} className={cx("touch-manipulation", isDragging && "opacity-40")}>
@@ -43,7 +42,7 @@ function DraggableCard({ event, weapon, selected, dense, onOpen }: { event: View
         aria-label={`${displayTitle(event)}, ${formatDateMedium(event.date)}${event.publication ? `, ${event.publication}` : ""}. Open details. Drag to move to another day.`}
         className={cardFrameClass(event, selected)}
       >
-        <EventCardBody event={event} weapon={weapon} showStatus dense={dense} />
+        <EventCardBody event={event} showStatus dense={dense} />
       </button>
     </div>
   );
@@ -54,27 +53,27 @@ export function CoachCalendar({
   month,
   initialEvents,
   phases,
-  tallies,
+  roll,
 }: {
   year: number;
   month: number;
   initialEvents: ViewEvent[];
   phases: PhaseLite[];
-  /** Theme roll-up for this month (computed on the server from the full plans). */
-  tallies?: Tallies;
+  /** What this month's practices work on (computed on the server from the full plans). */
+  roll: RollUp;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const toast = useToast();
   const { locations, today } = useCoach();
+  const { curriculum } = useCurriculum();
   const [events, setEvents] = useSyncedState(initialEvents);
   const [dragging, setDragging] = useState<ViewEvent | null>(null);
   const [clearing, setClearing] = useState(false);
   const { track, season } = useTrack();
 
   const selectedId = params.get("e");
-  const weapon = parseWeaponFilter(params.get("w"));
   const typesParam = params.get("types");
   const types = useMemo(() => new Set<EventKind>(typesParam ? (typesParam.split(",").filter((t) => (EVENT_KINDS as readonly string[]).includes(t)) as EventKind[]) : EVENT_KINDS), [typesParam]);
 
@@ -97,10 +96,10 @@ export function CoachCalendar({
 
   const upsert = useCallback(
     (rec: EventRecord) => setEvents((prev) => {
-      const card = toCard(rec, locations);
+      const card = toCard(rec, locations, curriculum);
       return prev.some((e) => e.id === rec.id) ? prev.map((e) => (e.id === rec.id ? card : e)) : [...prev, card];
     }),
-    [locations, setEvents],
+    [locations, curriculum, setEvents],
   );
 
   const sensors = useSensors(
@@ -118,7 +117,7 @@ export function CoachCalendar({
       if (!isUndo) {
         toast({
           message: `Moved to ${formatDateMedium(date)}.${r.event.publication === "changed" ? " Publish to update students." : ""}`,
-          action: { label: "Undo", onClick: () => void moveTo(toCard(r.event, locations), prevDate, true) },
+          action: { label: "Undo", onClick: () => void moveTo(toCard(r.event, locations, curriculum), prevDate, true) },
         });
       }
     } catch (e) {
@@ -167,7 +166,6 @@ export function CoachCalendar({
         </div>
         {clearing && track && season ? <ClearDialog open onClose={() => setClearing(false)} trackId={track.id} trackName={track.name} seasonName={season.name} /> : null}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <WeaponFilterControl value={weapon} onChange={(w) => setParam("w", w === "all" ? null : w)} label="Weapon" size="sm" />
           <div role="group" aria-label="Event types" className="flex flex-wrap items-center gap-1">
             <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Show</span>
             {EVENT_KINDS.map((k) => {
@@ -192,7 +190,7 @@ export function CoachCalendar({
           </div>
         </div>
         <p className="text-xs text-slate-500">
-          Drag a card to another day to move it (times stay the same). Striped cards are drafts; dashed borders are tentative. The weapon filter only changes what you see here.
+          Drag a card to another day to move it (times stay the same). Striped cards are drafts; dashed borders are tentative. The color bar shows the themes of a practice.
         </p>
         <DndContext
           sensors={sensors}
@@ -209,22 +207,17 @@ export function CoachCalendar({
             today={today}
             events={visible}
             phases={phases}
-            weapon={weapon}
             DayCell={DroppableDay}
             dayActions={(date) => <NewEventButton compact date={date} onCreated={(rec) => { upsert(rec); setParam("e", rec.id); }} />}
-            renderCard={(e) => <DraggableCard event={e} weapon={weapon} selected={e.id === selectedId} dense={panelOpen} onOpen={() => setParam("e", e.id)} />}
+            renderCard={(e) => <DraggableCard event={e} selected={e.id === selectedId} dense={panelOpen} onOpen={() => setParam("e", e.id)} />}
           />
-          <DragOverlay>{dragging ? <div className={cx(cardFrameClass(dragging), "w-48 rotate-1 shadow-xl")}><EventCardBody event={dragging} weapon={weapon} showStatus dense /></div> : null}</DragOverlay>
+          <DragOverlay>{dragging ? <div className={cx(cardFrameClass(dragging), "w-48 rotate-1 shadow-xl")}><EventCardBody event={dragging} showStatus dense /></div> : null}</DragOverlay>
         </DndContext>
-        {tallies ? (
-          <ThemeTally
-            key={weapon}
-            tallies={tallies}
-            title={`${formatMonthYear(year, month)} by theme`}
-            initialWeapon={weapon}
-            showUnmapped
-            emptyHint="No drills this month are mapped to curriculum themes yet. Pick a theme on each drill, or use Curriculum → Suggest themes."
-          />
+        {roll.count ? (
+          <section aria-labelledby="month-themes" className="space-y-2 pt-3">
+            <h2 id="month-themes" className="text-base font-bold text-slate-900">{`${formatMonthYear(year, month)} by theme`}</h2>
+            <ThemeRollUp roll={roll} eventHref={(id) => `/coach/e/${id}`} />
+          </section>
         ) : null}
       </div>
       {selectedId ? (

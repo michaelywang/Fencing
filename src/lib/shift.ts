@@ -1,6 +1,6 @@
 import type { EventDoc } from "./schemas";
 import type { EventKind, PublicationState } from "./constants";
-import { minutesBetween } from "./dates";
+import type { MixPart } from "./exercises";
 
 /**
  * Cancel-and-shift: when a practice is canceled, the plans of the following
@@ -69,19 +69,6 @@ export function looksLikeAnchor(doc: { title: string; theme: string }): boolean 
   return PRE_COMPETITION.test(doc.title) || PRE_COMPETITION.test(doc.theme);
 }
 
-/** How long a plan runs, in minutes (from its blocks, else its target length). */
-export function planMinutes(plan: { blocks: ReadonlyArray<{ start: number; duration: number }>; targetMinutes: number }): number {
-  const end = plan.blocks.reduce((m, b) => Math.max(m, b.start + b.duration), 0);
-  return end || plan.targetMinutes;
-}
-
-/** Scheduled length of a day, when both times are set. */
-export function dayMinutes(day: { startTime: string | null; endTime: string | null }): number | null {
-  if (!day.startTime || !day.endTime) return null;
-  const m = minutesBetween(day.startTime, day.endTime);
-  return m > 0 ? m : null;
-}
-
 export const SHIFT_MAX_DAYS = 60;
 export const SHIFT_MAX_PRACTICES = 20;
 
@@ -92,10 +79,8 @@ export interface PlanBrief {
   title: string;
   theme: string;
   kind: EventKind;
-  drills: number;
-  minutes: number;
-  /** Drill counts per curriculum theme id (unfiled drills are not listed). */
-  themes: Array<{ themeId: string; count: number }>;
+  /** Exercises per theme, in practice order. */
+  mix: MixPart[];
 }
 
 export interface ShiftDay {
@@ -104,12 +89,10 @@ export interface ShiftDay {
   date: string;
   startTime: string | null;
   endTime: string | null;
-  /** Scheduled length of the day, when both times are set. */
-  dayMinutes: number | null;
   anchor: boolean;
   /** Looks like a pre-competition day (suggested as an anchor). */
   suggested: boolean;
-  /** Has a practice log (done/skipped drills or completed notes): it happened, so it never moves. */
+  /** Has a practice log (exercises marked done or skipped, or completed notes): it happened, so it never moves. */
   logged: boolean;
   /** Stays in place for this shift. */
   kept: boolean;

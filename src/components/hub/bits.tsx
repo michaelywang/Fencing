@@ -55,8 +55,12 @@ export function HubButton({ href, children, variant = "outline", className }: { 
   );
 }
 
+/** More links than this read better as a list than as a row of buttons. */
+const MANY_LINKS = 3;
+
 export function LinkButtons({ links }: { links: readonly HubLink[] }) {
   if (!links.length) return null;
+  if (links.length > MANY_LINKS) return <LinkList links={links} />;
   return (
     <ul className="flex flex-wrap gap-2">
       {links.map((l, i) => (
@@ -66,6 +70,46 @@ export function LinkButtons({ links }: { links: readonly HubLink[] }) {
       ))}
     </ul>
   );
+}
+
+/** Links as rows, each with the website it goes to. */
+export function LinkList({ links }: { links: readonly HubLink[] }) {
+  const row = "flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-base font-semibold leading-snug text-gl-blue hover:bg-gl-blue-soft";
+  return (
+    <ul className="divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200">
+      {links.map((l, i) => {
+        const url = hubHref(l.url);
+        if (!url) return null;
+        return (
+          <li key={i}>
+            {isSitePath(url) ? (
+              <Link href={url} className={row}>
+                {l.label} <span aria-hidden>›</span>
+              </Link>
+            ) : (
+              <ExternalLink href={url} className={row}>
+                <span className="min-w-0">
+                  {l.label}
+                  <span className="block truncate text-sm font-normal text-slate-600">{siteName(url)}</span>
+                </span>
+                <span aria-hidden>↗</span>
+              </ExternalLink>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** "njsiaa.org" for https://www.njsiaa.org/sports/fencing */
+function siteName(url: string): string {
+  try {
+    const u = new URL(url);
+    return u.hostname ? u.hostname.replace(/^www\./, "") : u.pathname;
+  } catch {
+    return "";
+  }
 }
 
 /** Link tabs (each tab is its own address). */

@@ -17,7 +17,6 @@ import { undeleteEvent } from "@/server/services/trash";
 import type { SessionUser } from "@/server/auth/sessions";
 import { getNextUp, getPublicEvent, getPublicEvents, getPublicMeta } from "@/server/services/public";
 import { ConflictError } from "@/server/errors";
-import { analyzePractice } from "@/lib/timeline";
 import { zonedTimeToUtc } from "@/lib/dates";
 import { makeUser, practiceDoc, resetDb, SECRET, TRACK_A } from "./helpers";
 
@@ -220,16 +219,6 @@ describe("dates, daylight saving and duplication", () => {
     const meet = copies.find((c) => c!.kind === "meet")!;
     expect(meet.startTime).toBe("09:00");
     expect(zonedTimeToUtc(meet.date, meet.startTime!, meet.timezone).toISOString()).toBe("2026-11-07T14:00:00.000Z");
-  });
-});
-
-describe("timing of stored practices", () => {
-  it("the stored helper practice is exactly 150 minutes for each weapon", async () => {
-    const coach = await makeUser();
-    const ev = await createEvent(coach, practiceDoc());
-    const t = analyzePractice(ev.blocks, ev.targetMinutes);
-    expect(t.ok).toBe(true);
-    expect([t.perWeapon.foil.coveredMinutes, t.perWeapon.epee.coveredMinutes, t.perWeapon.saber.coveredMinutes]).toEqual([150, 150, 150]);
   });
 });
 

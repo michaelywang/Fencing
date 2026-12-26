@@ -7,7 +7,8 @@ import { pageTrack } from "@/server/pageTrack";
 import { NoWorkspace } from "@/components/coach/NoWorkspace";
 import { getSettings, listLocations } from "@/server/services/settings";
 import { toPublicEvent } from "@/lib/projection";
-import { fromPublic } from "@/lib/view";
+import { asCard, fromPublic } from "@/lib/view";
+import { getCurriculum } from "@/server/services/curriculum";
 import { addDays, formatWeekRange, isISODate, startOfWeek, todayInTimeZone } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export default async function WeekPreviewPage({ searchParams }: { searchParams: 
   const week = sp.week;
   const settings = await getSettings();
   const weekStart = startOfWeek(week && isISODate(week) ? week : todayInTimeZone(settings.timezone));
-  const [records, locations, phases] = await Promise.all([listEvents({ trackId: ws.track.id, from: weekStart, to: addDays(weekStart, 6) }), listLocations({ includeArchived: true }), listTrackPhasesInRange(ws.track.id, weekStart, addDays(weekStart, 6))]);
+  const [curriculum, records, locations, phases] = await Promise.all([getCurriculum(), listEvents({ trackId: ws.track.id, from: weekStart, to: addDays(weekStart, 6) }), listLocations({ includeArchived: true }), listTrackPhasesInRange(ws.track.id, weekStart, addDays(weekStart, 6))]);
   const events = records.map((r) => {
     const loc = locations.find((l) => l.id === r.locationId);
     return fromPublic(toPublicEvent(r, { id: r.id, /* coach preview links use the working-copy id */ timezone: r.timezone, location: loc ? { name: loc.name, shortName: loc.shortName, address: loc.address } : null, showCoachNames: settings.showCoachNamesPublicly, publishedAt: new Date().toISOString() }));
@@ -36,9 +37,10 @@ export default async function WeekPreviewPage({ searchParams }: { searchParams: 
         events={events}
         phases={phases}
         weapon="all"
+        curriculum={curriculum}
         renderEventHeader={(e) => (
           <a href={`/coach/preview/${e.id}?track=${ws.track.id}`} className={cardFrameClass(e)}>
-            <EventCardBody event={e} />
+            <EventCardBody event={asCard(e, curriculum)} />
           </a>
         )}
       />

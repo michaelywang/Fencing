@@ -1,9 +1,9 @@
-import { CanceledBadge, DemoBadge, EventTypeBadge, IntensityBadge, PublicationBadge, TentativeBadge } from "@/components/badges";
+import { CanceledBadge, DemoBadge, EventTypeBadge, PublicationBadge, TentativeBadge } from "@/components/badges";
 import { RichText, ExternalLink } from "@/components/RichText";
 import { cx } from "@/components/ui";
 import { mapUrl } from "@/lib/meets";
 import { displayTitle, homeAwayLabel } from "@/lib/practice";
-import { formatClock, formatClockRange, formatDateLong, formatDuration } from "@/lib/dates";
+import { formatClock, formatClockRange, formatDateLong } from "@/lib/dates";
 import type { ViewEvent } from "@/lib/view";
 import { WEAPONS, WEAPON_LABEL } from "@/lib/weapons";
 
@@ -40,7 +40,6 @@ export function EventSummary({
         <EventTypeBadge kind={event.kind} />
         {canceled ? <CanceledBadge /> : null}
         {event.confirmation === "tentative" ? <TentativeBadge /> : null}
-        <IntensityBadge level={event.intensity} />
         {showStatus && event.publication ? <PublicationBadge state={event.publication} /> : null}
         {event.isDemo ? <DemoBadge /> : null}
       </div>
@@ -48,7 +47,7 @@ export function EventSummary({
       {hideBasics || !showNotices ? null : (
         <div>
           <H className={cx("text-xl font-bold leading-tight text-slate-900 sm:text-2xl", canceled && "line-through decoration-2")}>{displayTitle(event)}</H>
-          {event.theme && event.theme !== displayTitle(event) ? <p className="mt-0.5 text-base font-medium text-slate-700">Theme: {event.theme}</p> : null}
+          {event.theme && event.theme !== displayTitle(event) ? <p className="mt-0.5 text-base font-medium text-slate-700">Focus: {event.theme}</p> : null}
         </div>
       )}
       {showNotices && event.notice && !canceled ? (
@@ -70,9 +69,6 @@ export function EventSummary({
             {formatDateLong(event.date)}
             <br />
             <span className="font-semibold">{formatClockRange(event.startTime, event.endTime)}</span>
-            {event.startTime && event.endTime && (event.kind === "practice" || event.kind === "recovery") ? (
-              <span className="text-slate-500"> · {formatDuration(event.targetMinutes)} plan</span>
-            ) : null}
           </dd>
         </div>
         {where ? (

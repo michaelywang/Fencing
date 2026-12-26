@@ -50,6 +50,7 @@ export interface PublicBlock {
    * do not suddenly look "changed").
    */
   summary?: string;
+  repsNote?: string;
   diagram?: string;
   imageId?: string | null;
   themeId?: string | null;
@@ -151,6 +152,7 @@ export function toPublicBlock(b: Block, showCoachNames: boolean): PublicBlock {
     // deliberately omitted: privateNotes, source (library provenance), done (coach log)
   };
   if (b.summary) out.summary = b.summary;
+  if (b.repsNote) out.repsNote = b.repsNote;
   if (b.diagram) out.diagram = b.diagram;
   if (b.imageId) out.imageId = b.imageId;
   if (b.themeId) out.themeId = b.themeId;

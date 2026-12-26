@@ -6,7 +6,8 @@ import { EventSummary } from "@/components/plan/EventSummary";
 import { PracticePlan } from "@/components/plan/PracticePlan";
 import { Card } from "@/components/ui";
 import { getPublicEvent, getPublicMeta } from "@/server/services/public";
-import { PracticeDetails, PracticeHeader } from "@/components/plan/PracticeHeader";
+import { PracticeDetails, PracticeHeader, PracticeNotices } from "@/components/plan/PracticeHeader";
+import { PrintButton } from "@/components/hub/PrintButton";
 import { fromPublic } from "@/lib/view";
 import { MeetView } from "@/components/hub/MeetView";
 import { PostView } from "@/components/hub/PostView";
@@ -62,10 +63,8 @@ export default async function PublicEventPage({ params }: { params: Promise<{ id
         <MeetView event={event} today={today} timezone={meta.timezone} posts={posts} results={results} checklist={checklist} />
       ) : isPlan ? (
         <>
-          <PracticeHeader event={event} teamName={meta.teamName} />
-          <Card className="p-3 sm:p-4">
-            <EventSummary event={event} hideBasics part="notices" />
-          </Card>
+          <PracticeHeader event={event} teamName={`${meta.teamName} · ${event.kind === "recovery" ? "Recovery day" : "Practice"}`} />
+          <PracticeNotices event={event} />
           {linked}
           <section aria-labelledby="plan-heading" className="space-y-2">
             <h2 id="plan-heading" className="sr-only">
@@ -74,6 +73,9 @@ export default async function PublicEventPage({ params }: { params: Promise<{ id
             <PracticePlan event={event} initialWeapon={weapon} rememberWeapon />
           </section>
           <PracticeDetails event={event} />
+          <div className="no-print">
+            <PrintButton>Print this practice</PrintButton>
+          </div>
         </>
       ) : (
         <>

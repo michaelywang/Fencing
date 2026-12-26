@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { cx } from "@/components/ui";
-import { CanceledBadge, EventTypeBadge, IntensityBadge, TentativeBadge } from "@/components/badges";
+import { CanceledBadge, EventTypeBadge, TentativeBadge } from "@/components/badges";
+import { ThemeBar, ThemeKey } from "@/components/plan/ThemeBar";
 import { RichText } from "@/components/RichText";
-import { addDays, diffDays, formatDateMedium, formatMonthDay, startOfWeek } from "@/lib/dates";
+import type { Curriculum } from "@/lib/curriculum";
+import { addDays, diffDays, formatDateMedium, formatMonthDay, seasonWeeks } from "@/lib/dates";
+import { combineMix } from "@/lib/exercises";
 import { displayTitle } from "@/lib/practice";
 import { COMPETITION_KINDS, PLAN_KINDS } from "@/lib/constants";
 import type { ViewEvent } from "@/lib/view";
@@ -17,28 +20,30 @@ interface SeasonLike {
 }
 
 /**
- * Season at a glance: phase bands on a week-by-week strip, weekly practice
- * load (count and average intensity) and the list of competitions.
+ * Season at a glance: breaks, what each week's practices work on, and the list
+ * of competitions. Events are cards (they carry their theme colors as `mix`).
  */
 export function SeasonOverview({
   season,
   events,
+  curriculum,
   today,
   eventHref,
   weekHref,
 }: {
   season: SeasonLike;
   events: ViewEvent[];
+  curriculum: Curriculum;
   today: string;
   eventHref: (id: string) => string;
   weekHref: (date: string) => string;
 }) {
-  const first = startOfWeek(season.startDate);
-  const weeks: string[] = [];
-  for (let d = first; d <= season.endDate; d = addDays(d, 7)) weeks.push(d);
+  const weeks = seasonWeeks(season, events.map((e) => e.date));
   const competitions = events.filter((e) => COMPETITION_KINDS.includes(e.kind));
   // Only breaks/closures are shown; curriculum themes replaced the old focus phases.
   const breaks = season.phases.filter(isBreakPhase);
+  const mixOf = (list: ViewEvent[]) => combineMix(list.filter((e) => e.status !== "canceled").map((e) => e.mix ?? []), curriculum);
+  const all = mixOf(events);
   const totalDays = Math.max(1, diffDays(season.startDate, season.endDate) + 1);
 
   return (
@@ -88,41 +93,39 @@ export function SeasonOverview({
             ))}
           </ol>
         </div>
-      ) : (
-        <p className="text-sm text-slate-600">No breaks or closures have been added.</p>
-      )}
+      ) : null}
 
       {/* Week strip */}
-      <div>
-        <h3 className="mb-1 text-sm font-semibold text-slate-800">Week by week</h3>
-        <div className="flex gap-1 overflow-x-auto pb-1">
+      <div className="space-y-2">
+        <h3 className="text-base font-bold text-slate-900">Week by week</h3>
+        <ThemeKey mix={all} />
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
           {weeks.map((w) => {
             const inWeek = events.filter((e) => e.date >= w && e.date <= addDays(w, 6) && e.status !== "canceled");
-            const practices = inWeek.filter((e) => PLAN_KINDS.includes(e.kind));
-            const comps = inWeek.filter((e) => COMPETITION_KINDS.includes(e.kind));
-            const avg = practices.filter((e) => e.intensity).reduce((s, e, _, arr) => s + (e.intensity ?? 0) / arr.length, 0);
+            const practices = inWeek.filter((e) => PLAN_KINDS.includes(e.kind)).length;
+            const comps = inWeek.filter((e) => COMPETITION_KINDS.includes(e.kind)).length;
             const phase = breaks.find((p) => p.startDate <= addDays(w, 3) && p.endDate >= addDays(w, 3));
             const current = today >= w && today <= addDays(w, 6);
             return (
               <Link
                 key={w}
                 href={weekHref(w)}
-                className={cx("flex w-16 shrink-0 flex-col rounded-md border px-1.5 py-1 text-center text-[11px]", current ? "border-gl-red ring-1 ring-gl-red" : "border-slate-200", phase ? phaseClass(phase.color).soft : "bg-white")}
-                aria-label={`Week of ${formatMonthDay(w)}: ${practices.length} practices${comps.length ? `, ${comps.length} competitions` : ""}`}
+                className={cx("flex w-24 shrink-0 flex-col gap-1 rounded-md border px-2 py-1.5 text-center text-xs hover:border-gl-blue", current ? "border-gl-red ring-1 ring-gl-red" : "border-slate-200", phase ? phaseClass(phase.color).soft : "bg-white")}
+                aria-label={`Week of ${formatMonthDay(w)}: ${practices} ${practices === 1 ? "practice" : "practices"}${comps ? `, ${comps} ${comps === 1 ? "competition" : "competitions"}` : ""}`}
               >
-                <span className="font-semibold text-slate-700">{formatMonthDay(w)}</span>
-                <span className="text-slate-600">{practices.length} prac.</span>
-                <span className="mx-auto mt-0.5 flex h-6 items-end gap-[2px]" aria-hidden>
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <span key={i} className={cx("w-1 rounded-sm", i <= Math.round(avg) ? "bg-slate-700" : "bg-slate-300")} style={{ height: 4 + i * 4 }} />
-                  ))}
+                <span className="text-sm font-bold text-slate-900">{formatMonthDay(w)}</span>
+                <span className="text-slate-700">
+                  {practices} {practices === 1 ? "practice" : "practices"}
                 </span>
-                {comps.length ? <span className="mt-0.5 font-bold text-gl-red">★ {comps.length}</span> : <span className="mt-0.5">&nbsp;</span>}
+                <span aria-hidden className="block h-2">
+                  <ThemeBar mix={mixOf(inWeek)} className="h-2" />
+                </span>
+                <span className="font-bold text-gl-red">{comps ? `★ ${comps}` : "\u00a0"}</span>
               </Link>
             );
           })}
         </div>
-        <p className="mt-1 text-xs text-slate-500">Bars show the average planned intensity; ★ marks meets and tournaments.</p>
+        <p className="text-sm text-slate-600">{all.length ? "Colors show what each week works on. " : ""}★ marks meets and tournaments.</p>
       </div>
 
       {/* Competitions */}
@@ -140,7 +143,6 @@ export function SeasonOverview({
                   {e.status === "canceled" ? <CanceledBadge /> : null}
                   {e.confirmation === "tentative" ? <TentativeBadge /> : null}
                   <span className={cx("text-sm font-medium text-slate-900", e.status === "canceled" && "line-through")}>{displayTitle(e)}</span>
-                  <IntensityBadge level={e.intensity} />
                 </Link>
               </li>
             ))}

@@ -1,534 +1,73 @@
 /**
- * DEMONSTRATION CONTENT — fictional, clearly labeled, removable.
- * Dates are generated relative to the day the demo is loaded so the workflow
- * can be explored immediately. Nothing here is a real GL booking, coach,
- * opponent, or student.
+ * DEMONSTRATION CONTENT: fictional, clearly labeled, removable.
+ * Dates are set relative to the day the demo is loaded, so the whole workflow
+ * can be tried right away. Nothing here is a real GL booking, opponent or student.
  */
-import type { BlockCategory } from "@/lib/constants";
 import type { Weapon } from "@/lib/weapons";
 
-const yt = (q: string) => ({ label: `YouTube search: ${q}`, url: `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}` });
-
-export interface DemoDrill {
-  key: string;
-  title: string;
-  weapons: Weapon[];
-  category: BlockCategory;
-  skills: string[];
-  level: "beginner" | "intermediate" | "experienced" | "all";
-  durationMin: number;
-  equipment: string[];
-  tags: string[];
-  details: {
-    objective: string;
-    setup: string;
-    steps: string[];
-    partnerRoles: string;
-    rotation: string;
-    cues: string[];
-    successCriteria: string;
-    variations: { beginner: string; experienced: string; easier: string; harder: string };
-    sets: string;
-    reps: string;
-    work: string;
-    rest: string;
-    links: Array<{ label: string; url: string }>;
-    equipment: string[];
-    setupEquipment?: never;
-  };
-  coachNotes: string;
+export interface DemoExercise {
+  /** Theme and subcategory, by key. */
+  at: readonly [theme: string, category: string];
+  name: string;
+  description?: string;
+  sets?: string;
+  reps?: string;
+  /** Footnote: what one rep is. */
+  repsNote?: string;
+  /** Left out = everyone. */
+  weapons?: readonly Weapon[];
 }
 
-const d = (x: Omit<DemoDrill, "details"> & { details: Omit<DemoDrill["details"], "equipment"> }): DemoDrill => ({
-  ...x,
-  details: { ...x.details, equipment: x.equipment },
-});
+/** The demo exercise library. Practices below pick from it. */
+export const DEMO_EXERCISES = {
+  jog: { at: ["warm-up", "general"], name: "Jog and side shuffle", sets: "2", reps: "1", repsNote: "1 rep = up and down the gym once" },
+  swings: { at: ["warm-up", "dynamic-mobility"], name: "Leg swings", description: "Front to back, then side to side.", sets: "2", reps: "10", repsNote: "each leg" },
+  patterns: { at: ["footwork-distance", "rhythm"], name: "Advance, advance, retreat", description: "Keep the same height the whole way.", sets: "3", reps: "2", repsNote: "1 rep = the length of a strip" },
+  mirror: { at: ["footwork-distance", "rhythm"], name: "Partner mirror", description: "One leads, one keeps the distance.", sets: "3", reps: "2", repsNote: "1 rep = the width of the gym, once for each partner" },
+  lunge: { at: ["footwork-distance", "lunge-recovery"], name: "Lunge and recover", description: "Front heel lands first. Recover to en garde.", sets: "3", reps: "8" },
+  parry4: { at: ["blade-work", "parry-riposte"], name: "Parry 4, direct riposte", description: "Small parry, point straight to the target.", sets: "3", reps: "10", repsNote: "then switch partners", weapons: ["foil"] },
+  counter6: { at: ["blade-work", "parry-riposte"], name: "Counter-6, riposte to the wrist", sets: "3", reps: "10", repsNote: "then switch partners", weapons: ["epee"] },
+  parry5: { at: ["blade-work", "parry-riposte"], name: "Parry 5, cut to the flank", sets: "3", reps: "10", repsNote: "then switch partners", weapons: ["saber"] },
+  targets: { at: ["blade-work", "point-control"], name: "Wall target ladder", description: "Chest, then mask, then wrist.", sets: "3", reps: "10 hits", weapons: ["foil", "epee"] },
+  starts: { at: ["tactics", "distance-timing"], name: "First step off the line", description: "Win the middle, then decide.", sets: "4", reps: "5", weapons: ["saber"] },
+  draw: { at: ["tactics", "second-intention"], name: "Show it, draw it, hit it", description: "Give an attack you expect to be parried, then score on the counter-riposte.", sets: "3", reps: "5 touches" },
+  pools: { at: ["bouting-competition", "practice-bouts"], name: "Pool bouts to 5", description: "The next fencer referees.", reps: "6 bouts" },
+  behind: { at: ["bouting-competition", "meet-prep"], name: "Bouts from 3–4 down", description: "One minute on the clock.", reps: "4 bouts" },
+  calves: { at: ["injury-prevention", "ankles-feet"], name: "One-leg heel raise", description: "Slow on the way down.", sets: "2", reps: "12", repsNote: "each leg" },
+  plank: { at: ["injury-prevention", "core-back"], name: "Side plank", sets: "2", reps: "20 sec", repsNote: "each side" },
+  stretch: { at: ["cool-down", "stretching"], name: "Hip and calf stretch", sets: "1", reps: "30 sec", repsNote: "each side" },
+  review: { at: ["cool-down", "review"], name: "One thing that got better", description: "Everyone names one." },
+} as const satisfies Record<string, DemoExercise>;
 
-export const DEMO_DRILLS: DemoDrill[] = [
-  d({
-    key: "demo-dynamic-warmup",
-    title: "Dynamic fencing warm-up",
-    weapons: [],
-    category: "warmup",
-    skills: ["warm-up", "conditioning"],
-    level: "all",
-    durationMin: 15,
-    equipment: [],
-    tags: ["daily", "no equipment"],
-    details: {
-      objective: "Raise heart rate and prepare ankles, hips, and shoulders for lunging.",
-      setup: "Two lines facing the coach across the width of the gym.",
-      steps: [
-        "Jog 2 laps, then 2 laps of side shuffles (switch lead side each length).",
-        "Leg swings front/back and side to side — 10 each leg.",
-        "Walking lunges with a torso twist — 2 lengths.",
-        "Ankle hops and skips — 2 lengths.",
-        "En garde: 10 quick advances/retreats on the whistle.",
-      ],
-      partnerRoles: "Individual.",
-      rotation: "",
-      cues: ["Knees track over toes", "Stay tall in the lunges", "Light, quick feet"],
-      successCriteria: "Everyone is warm and breathing harder before any static stretching.",
-      variations: {
-        beginner: "Walk the lunges and skip the hops on day one.",
-        experienced: "Add 3 × 10-second sprint–retreat bursts at the end.",
-        easier: "Shorten to one length per exercise.",
-        harder: "Hold a 20-second en garde between exercises.",
-      },
-      sets: "",
-      reps: "",
-      work: "",
-      rest: "",
-      links: [yt("fencing dynamic warm up")],
-    },
-    coachNotes: "Demo coach note (private): keep an eye on anyone favoring an ankle.",
-  }),
-  d({
-    key: "demo-footwork-ladder",
-    title: "Footwork ladder: advance – retreat – lunge",
-    weapons: [],
-    category: "footwork",
-    skills: ["footwork", "distance"],
-    level: "all",
-    durationMin: 20,
-    equipment: [],
-    tags: ["daily", "rhythm"],
-    details: {
-      objective: "Build rhythm changes and a balanced recovery from the lunge.",
-      setup: "Fencers in lines facing the coach with 2 m spacing. Weapons optional.",
-      steps: [
-        "Patterns on the coach's call: 2 advances, 1 retreat (× 6).",
-        "Advance – lunge – recover (× 8).",
-        "Change of rhythm: slow, slow, QUICK advance (× 6).",
-        "Retreat with a half-step check, then lunge (× 6).",
-        "Finish: 30 seconds of continuous follow-the-coach.",
-      ],
-      partnerRoles: "Individual work facing the coach.",
-      rotation: "",
-      cues: ["Push from the back leg", "Front foot leads the lunge", "Recover to en garde, not upright"],
-      successCriteria: "Fencers return to a stable en garde within one beat after each lunge.",
-      variations: {
-        beginner: "Advance, retreat and lunge only, at a steady tempo.",
-        experienced: "Add balestra and flèche preparation (saber: no crossing over).",
-        easier: "Fewer reps; pause between patterns.",
-        harder: "Coach calls patterns faster and mixes in direction changes.",
-      },
-      sets: "5 patterns",
-      reps: "",
-      work: "30–45 s",
-      rest: "15 s",
-      links: [yt("fencing footwork drills advance retreat lunge")],
-    },
-    coachNotes: "",
-  }),
-  d({
-    key: "demo-mirror-distance",
-    title: "Mirror distance game",
-    weapons: [],
-    category: "footwork",
-    skills: ["distance", "footwork", "timing"],
-    level: "all",
-    durationMin: 15,
-    equipment: [],
-    tags: ["partner", "game"],
-    details: {
-      objective: "Keep the correct distance while a partner leads.",
-      setup: "Pairs facing each other across the width of a strip.",
-      steps: [
-        "Leader moves freely: advances, retreats, short lunges.",
-        "Mirror keeps exactly the same distance at all times.",
-        "On the whistle the mirror tries to close and tap the leader's shoulder.",
-        "Switch roles every 45 seconds.",
-      ],
-      partnerRoles: "Leader sets the rhythm; mirror reacts.",
-      rotation: "Switch roles every 45 s; rotate partners after two rounds.",
-      cues: ["Eyes on your partner's hips, not their feet", "Small steps keep you ready", "React — don't guess"],
-      successCriteria: "Distance stays within one step for a full 45-second round.",
-      variations: {
-        beginner: "Leader moves only forward/back, slowly.",
-        experienced: "Leader adds rhythm breaks and false starts.",
-        easier: "Shorter rounds (30 s).",
-        harder: "Mirror must also match the leader's rhythm changes.",
-      },
-      sets: "4 rounds",
-      reps: "",
-      work: "45 s",
-      rest: "15 s",
-      links: [yt("fencing mirror footwork drill")],
-    },
-    coachNotes: "",
-  }),
-  d({
-    key: "demo-foil-parry4",
-    title: "Parry 4 – riposte to chest",
-    weapons: ["foil"],
-    category: "technical",
-    skills: ["parry-riposte", "defense"],
-    level: "beginner",
-    durationMin: 20,
-    equipment: ["Masks", "Foils", "Jackets"],
-    tags: ["defense", "fundamentals"],
-    details: {
-      objective: "Close the inside line with a small parry and riposte immediately.",
-      setup: "Pairs on strips with masks and foils. Attacker starts at lunge distance.",
-      steps: [
-        "Attacker extends slowly to the inside high line.",
-        "Defender parries 4 with a small hand movement (blade stays in front).",
-        "Riposte direct to the chest without pulling the arm back.",
-        "Five reps, then switch roles.",
-        "Progress: attacker adds a step-lunge.",
-      ],
-      partnerRoles: "Attacker feeds consistent, honest attacks; defender works.",
-      rotation: "Switch every 5 reps; new partner each set.",
-      cues: ["Small parry — fingers and wrist", "Riposte from the hand; don't pull back", "Hit, then recover to en garde"],
-      successCriteria: "8 of 10 ripostes land on target without a wide parry.",
-      variations: {
-        beginner: "Stationary; the attacker only extends.",
-        experienced: "Attacker may disengage — defender switches to 6 or counter-6.",
-        easier: "Reduce the distance.",
-        harder: "Defender retreats on the parry, then ripostes with a lunge.",
-      },
-      sets: "3",
-      reps: "5 each side",
-      work: "",
-      rest: "",
-      links: [yt("foil parry 4 riposte drill")],
-    },
-    coachNotes: "",
-  }),
-  d({
-    key: "demo-foil-disengage",
-    title: "Disengage attack vs. 4 parry",
-    weapons: ["foil"],
-    category: "technical",
-    skills: ["attack", "blade work"],
-    level: "intermediate",
-    durationMin: 15,
-    equipment: ["Masks", "Foils", "Jackets"],
-    tags: ["attack", "deception"],
-    details: {
-      objective: "Deceive a lateral parry with a disengage and finish with a lunge.",
-      setup: "Pairs on strips; defender in 4, attacker in 6.",
-      steps: [
-        "Defender attempts a 4 parry as the attacker extends.",
-        "Attacker drops the point under and around (disengage) as the parry starts.",
-        "Finish with a lunge to the open line.",
-        "Defender gradually adds parry speed.",
-      ],
-      partnerRoles: "Defender gives a real, readable parry; attacker deceives it.",
-      rotation: "Switch every 6 reps.",
-      cues: ["Point moves, hand stays forward", "Disengage late, as the parry arrives", "Accelerate on the finish"],
-      successCriteria: "Attacker hits 7 of 10 while the defender is genuinely parrying.",
-      variations: {
-        beginner: "Defender announces the parry; attacker disengages slowly.",
-        experienced: "Defender chooses 4 or counter-6 at random — attacker reads it.",
-        easier: "No footwork; extension only.",
-        harder: "Start out of distance and finish with step-lunge.",
-      },
-      sets: "3",
-      reps: "6 each",
-      work: "",
-      rest: "",
-      links: [yt("foil disengage attack drill")],
-    },
-    coachNotes: "",
-  }),
-  d({
-    key: "demo-foil-row-phrases",
-    title: "Right-of-way phrases: attack, parry, riposte",
-    weapons: ["foil"],
-    category: "tactical",
-    skills: ["right of way", "referee knowledge", "tactics"],
-    level: "all",
-    durationMin: 20,
-    equipment: ["Masks", "Foils", "Jackets"],
-    tags: ["right of way", "refereeing"],
-    details: {
-      objective: "Recognize priority in foil phrases and call them correctly.",
-      setup: "Groups of three per strip: two fencers and one referee.",
-      steps: [
-        "Fencers perform a scripted phrase: attack – parry – riposte.",
-        "The referee calls the action with hand signals and awards the touch.",
-        "Rotate the referee every three phrases.",
-        "Round 2: add an attack into preparation.",
-      ],
-      partnerRoles: "A attacks, B defends, C referees.",
-      rotation: "Rotate A → B → C every three phrases.",
-      cues: ["Extending arm + threatening point = attack", "A parry must clearly deflect", "Referee: describe first, then award"],
-      successCriteria: "Referee calls match the coach's call at least 80% of the time.",
-      variations: {
-        beginner: "Use only simple attack vs. parry-riposte.",
-        experienced: "Add compound attacks and remises.",
-        easier: "Coach referees first; fencers echo the call.",
-        harder: "Fencers improvise; referee must explain each call.",
-      },
-      sets: "",
-      reps: "3 phrases per role",
-      work: "",
-      rest: "",
-      links: [yt("foil right of way explained")],
-    },
-    coachNotes: "",
-  }),
-  d({
-    key: "demo-epee-point-ladder",
-    title: "Point-control target ladder",
-    weapons: ["epee"],
-    category: "technical",
-    skills: ["point control"],
-    level: "all",
-    durationMin: 15,
-    equipment: ["Masks", "Épées", "Glove or wall targets"],
-    tags: ["accuracy"],
-    details: {
-      objective: "Improve accuracy to the hand, wrist, and forearm.",
-      setup: "Wall targets or a partner holding a glove target at hand height.",
-      steps: [
-        "Extend and hit the target 10 times with no footwork.",
-        "Add one advance, then extend.",
-        "Add advance – lunge.",
-        "Finish with 10 hits alternating high and low targets.",
-      ],
-      partnerRoles: "Partner holds the target steady and gives feedback on point placement.",
-      rotation: "Switch after each ladder step.",
-      cues: ["Point leads, arm follows", "Fingers, not shoulder", "Freeze on the target for a beat"],
-      successCriteria: "7 of 10 hits on the small target at each step before moving up the ladder.",
-      variations: {
-        beginner: "Large target, stationary.",
-        experienced: "Partner moves the target slowly; hit on the move.",
-        easier: "Larger target and shorter distance.",
-        harder: "Hit from a retreat-then-lunge.",
-      },
-      sets: "4 ladder steps",
-      reps: "10",
-      work: "",
-      rest: "",
-      links: [yt("epee point control drill")],
-    },
-    coachNotes: "",
-  }),
-  d({
-    key: "demo-epee-counter-wrist",
-    title: "Counter-attack to the wrist",
-    weapons: ["epee"],
-    category: "tactical",
-    skills: ["counter-attack", "timing", "point control"],
-    level: "experienced",
-    durationMin: 20,
-    equipment: ["Masks", "Épées", "Jackets", "Scoring box (optional)"],
-    tags: ["timing", "opposition"],
-    details: {
-      objective: "Stop-hit the forearm/wrist against a big preparation.",
-      setup: "Pairs on strips; electric scoring if available.",
-      steps: [
-        "Partner advances with a wide, slow preparation (arm bent).",
-        "Counter-attacker extends to the wrist/forearm while retreating a half step.",
-        "Partner finishes the attack; the counter-attacker must already be hitting or closing the line.",
-        "Switch every 6 reps.",
-      ],
-      partnerRoles: "Feeder gives a readable preparation; counter-attacker times the stop-hit.",
-      rotation: "Switch every 6 reps.",
-      cues: ["Hit early, not late", "Close the line as you hit (opposition)", "Keep distance — don't run onto the point"],
-      successCriteria: "Single light for the counter-attacker on 6 of 10.",
-      variations: {
-        beginner: "Feeder stops after the preparation; target the arm only.",
-        experienced: "Feeder varies preparation speed; counter-attacker chooses wrist or toe.",
-        easier: "Feeder exaggerates the bent arm.",
-        harder: "Feeder may feint the preparation and attack directly.",
-      },
-      sets: "3",
-      reps: "6",
-      work: "",
-      rest: "",
-      links: [yt("epee counter attack wrist drill")],
-    },
-    coachNotes: "",
-  }),
-  d({
-    key: "demo-epee-one-light",
-    title: "One-light distance game",
-    weapons: ["epee"],
-    category: "tactical",
-    skills: ["distance", "tactics", "bouting"],
-    level: "all",
-    durationMin: 15,
-    equipment: ["Masks", "Épées", "Jackets", "Scoring box"],
-    tags: ["game", "patience"],
-    details: {
-      objective: "Score without getting hit — patience and distance.",
-      setup: "Electric strips; one bout per strip with a waiting line.",
-      steps: [
-        "Fence 1-minute bouts.",
-        "Only single lights count; doubles count for nobody.",
-        "The fencer with fewer touches rotates out.",
-        "Coach calls ‘Reset’ if fencers stall out of distance.",
-      ],
-      partnerRoles: "Waiting fencers referee and keep score.",
-      rotation: "King of the strip.",
-      cues: ["Make them commit first", "Small adjustments, big patience", "Finish with opposition"],
-      successCriteria: "Fewer doubles in round 2 than round 1.",
-      variations: {
-        beginner: "Only attacks to the arm count.",
-        experienced: "Touches to the foot count double.",
-        easier: "No time limit; first to 2.",
-        harder: "A double costs both fencers a touch.",
-      },
-      sets: "",
-      reps: "",
-      work: "1 min bouts",
-      rest: "",
-      links: [],
-    },
-    coachNotes: "",
-  }),
-  d({
-    key: "demo-saber-attack-prep",
-    title: "Attack in preparation",
-    weapons: ["saber"],
-    category: "tactical",
-    skills: ["attack", "timing", "right of way"],
-    level: "intermediate",
-    durationMin: 20,
-    equipment: ["Masks", "Sabers", "Jackets"],
-    tags: ["timing", "priority"],
-    details: {
-      objective: "Recognize the opponent's preparation and attack into it with priority.",
-      setup: "Pairs on strips, masks and sabers.",
-      steps: [
-        "Feeder advances with a slow, exaggerated step.",
-        "Attacker launches as the feeder's front foot lifts.",
-        "Finish with a cut to head or flank — arm extending first.",
-        "Round 2: the feeder randomizes timing.",
-      ],
-      partnerRoles: "Feeder controls timing; attacker reads it.",
-      rotation: "Switch every 6 reps.",
-      cues: ["Go when the foot lifts", "Arm extends before the front foot lands", "Short, sharp first step"],
-      successCriteria: "Attacker arrives before the feeder's foot lands 7 of 10 times.",
-      variations: {
-        beginner: "Feeder calls ‘now’ as they step.",
-        experienced: "Feeder mixes in a check-step to draw an early attack.",
-        easier: "Feeder steps very slowly.",
-        harder: "Attacker must finish to flank only.",
-      },
-      sets: "3",
-      reps: "6",
-      work: "",
-      rest: "",
-      links: [yt("saber attack in preparation drill")],
-    },
-    coachNotes: "",
-  }),
-  d({
-    key: "demo-saber-parry5",
-    title: "Parry 5 – head riposte",
-    weapons: ["saber"],
-    category: "technical",
-    skills: ["parry-riposte", "defense"],
-    level: "beginner",
-    durationMin: 20,
-    equipment: ["Masks", "Sabers", "Jackets"],
-    tags: ["defense", "fundamentals"],
-    details: {
-      objective: "Close the head line with a solid 5 parry and riposte immediately.",
-      setup: "Pairs on strips at lunge distance.",
-      steps: [
-        "Partner cuts slowly to the head.",
-        "Defender parries 5: blade above the head, guard to the side.",
-        "Riposte to head or flank immediately.",
-        "Switch every 5 reps.",
-      ],
-      partnerRoles: "Partner cuts at a controlled speed; defender parries and ripostes.",
-      rotation: "Switch every 5 reps.",
-      cues: ["Blade above the head, point to the outside", "Hit with the edge, not the flat", "Riposte immediately — no pause"],
-      successCriteria: "Clean parry and riposte on 8 of 10.",
-      variations: {
-        beginner: "Stationary; partner announces the cut.",
-        experienced: "Partner feints head and cuts flank — defender reads it (parry 5 or 3).",
-        easier: "Slower cuts.",
-        harder: "Defender retreats on the parry and ripostes with a lunge.",
-      },
-      sets: "3",
-      reps: "5 each side",
-      work: "",
-      rest: "",
-      links: [yt("saber parry 5 riposte")],
-    },
-    coachNotes: "",
-  }),
-  d({
-    key: "demo-saber-line-starts",
-    title: "Line starts and box rhythm",
-    weapons: ["saber"],
-    category: "footwork",
-    skills: ["footwork", "timing", "attack"],
-    level: "all",
-    durationMin: 15,
-    equipment: ["Masks", "Sabers"],
-    tags: ["starts", "speed"],
-    details: {
-      objective: "Win the start from the en garde lines with fast, controlled first steps.",
-      setup: "Pairs at the en garde lines on each strip.",
-      steps: [
-        "On ‘Allez’, both advance two steps; better tempo attacks.",
-        "Repeat with a check-step / hesitation rhythm.",
-        "Score the start only, then reset.",
-      ],
-      partnerRoles: "Both fencers compete; waiting fencer gives ‘Allez’.",
-      rotation: "Winner stays for 3 starts maximum.",
-      cues: ["First step small and fast", "Arm leads on the attack", "Don't cross your feet"],
-      successCriteria: "Clear, consistent first-step speed by the end of the drill.",
-      variations: {
-        beginner: "Walk through the timing before full speed.",
-        experienced: "Add a counter-time option for the fencer who holds back.",
-        easier: "One step instead of two.",
-        harder: "Start blindfolded on the call (mask on, eyes closed) — react to sound.",
-      },
-      sets: "",
-      reps: "10 starts",
-      work: "",
-      rest: "",
-      links: [yt("saber footwork starts drill")],
-    },
-    coachNotes: "",
-  }),
-  d({
-    key: "demo-pool-bouts",
-    title: "Pool bouts to 5 (weapon groups)",
-    weapons: [],
-    category: "bouting",
-    skills: ["bouting", "tactics"],
-    level: "all",
-    durationMin: 30,
-    equipment: ["Full uniform", "Scoring boxes and reels (if available)"],
-    tags: ["bouting", "competition prep"],
-    details: {
-      objective: "Apply the day's focus in bouts and manage score and strip position.",
-      setup: "Weapon groups on separate strips. Referees rotate from the waiting line.",
-      steps: [
-        "Bouts to 5 touches with a 3-minute limit.",
-        "Winners stay; the losing fencer referees the next bout.",
-        "The coach names a focus each round (for example, parry-riposte touches count double).",
-      ],
-      partnerRoles: "Fencers, referee, and score-keeper rotate.",
-      rotation: "Winner stays (maximum 3 bouts in a row).",
-      cues: ["Reset after every touch", "Use the whole strip", "Fence with a plan"],
-      successCriteria: "Everyone fences at least four bouts and can name what worked.",
-      variations: {
-        beginner: "Bouts to 3 with a coach referee.",
-        experienced: "Bouts to 5 starting at 2–4 down.",
-        easier: "No time limit.",
-        harder: "Start each bout at 3–3 to practice the last touches.",
-      },
-      sets: "",
-      reps: "",
-      work: "3-min bouts",
-      rest: "",
-      links: [],
-    },
-    coachNotes: "",
-  }),
-];
+export type DemoKey = keyof typeof DEMO_EXERCISES;
 
-export const DEMO_COACHES = { a: "Coach A (demo)", b: "Coach B (demo)", c: "Coach C (demo)" };
+export interface DemoPractice {
+  /** Days after the first Monday. */
+  day: number;
+  title: string;
+  exercises: readonly DemoKey[];
+  more?: Record<string, unknown>;
+}
+
+const OPEN = ["jog", "swings"] as const;
+const CLOSE = ["stretch", "review"] as const;
+
+/** Two weeks: ordinary practices, then a meet week with a cancellation. */
+export const DEMO_PRACTICES = {
+  mon: {
+    day: 0,
+    title: "Distance and footwork",
+    exercises: [...OPEN, "patterns", "mirror", "lunge", "targets", "starts", "pools", "calves", "plank", ...CLOSE],
+    more: { announcement: "Demo content: a sample practice for exploring the planner.", equipment: ["Full uniform", "Water bottle"], privateNotes: "Demo private note: lineup ideas stay here and are never shown publicly." },
+  },
+  tue: { day: 1, title: "Parry and riposte", exercises: [...OPEN, "mirror", "parry4", "counter6", "parry5", "draw", "pools", "plank", ...CLOSE] },
+  wed: { day: 2, title: "Second intention", exercises: [...OPEN, "lunge", "parry4", "counter6", "parry5", "draw", "behind", "calves", ...CLOSE] },
+  thu: { day: 3, title: "Easy day", exercises: ["swings", "patterns", "targets", "calves", "plank", "stretch"], more: { kind: "recovery", endTime: "17:00", announcement: "Demo: a short, light day." } },
+  friDraft: { day: 4, title: "Bouting day (draft)", exercises: [...OPEN, "patterns", "pools", "behind", ...CLOSE], more: { privateNotes: "Demo draft: not published yet, so students can't see it." } },
+  meetPrep: { day: 7, title: "Meet preparation", exercises: [...OPEN, "patterns", "lunge", "draw", "behind", "plank", ...CLOSE] },
+  light: { day: 8, title: "Light day before the meet", exercises: ["jog", "swings", "mirror", "targets", "starts", "stretch"], more: { announcement: "Demo: bring your meet uniform for an equipment check." } },
+  canceled: { day: 10, title: "Easy day after the meet", exercises: ["swings", "calves", "stretch"], more: { kind: "recovery", endTime: "17:00" } },
+  edited: { day: 11, title: "One thing from the meet", exercises: [...OPEN, "lunge", "parry4", "counter6", "parry5", "pools", ...CLOSE] },
+} as const satisfies Record<string, DemoPractice>;
 
 export const DEMO_TEMPLATE_KEY = "demo-standard-practice";

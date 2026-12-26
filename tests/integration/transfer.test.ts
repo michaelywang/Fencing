@@ -6,8 +6,11 @@ import { listEvents as listEventsSvc, getEvent } from "@/server/services/events"
 import { publish } from "@/server/services/publishing";
 import { listDrills } from "@/server/services/library";
 import { getPublicEvent } from "@/server/services/public";
+import { getCurriculum } from "@/server/services/curriculum";
+import { groupByTheme, toExercises } from "@/lib/exercises";
 import { icsToImport } from "@/lib/ics";
-import { analyzePractice } from "@/lib/timeline";
+import { appliesToWeapon, sortBlocks } from "@/lib/timeline";
+import { WEAPONS } from "@/lib/weapons";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/server/db";
 import { phases } from "@/server/db/schema";
@@ -17,17 +20,64 @@ import type { SessionUser } from "@/server/auth/sessions";
 const listEvents = (r: { from: string; to: string }) => listEventsSvc({ trackId: TRACK_A, ...r });
 const publishEvents = (actor: SessionUser, ids: string[]) => publish(actor, { trackId: TRACK_A, mode: "selected", rowIds: ids });
 
-// The example file's dates (December 2026) must be "today or later" for the default import scope.
+// The dates in the files (from December 2026) must be "today or later" for the default import scope.
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-01T15:00:00Z"));
 });
 afterAll(() => vi.useRealTimers());
 beforeEach(resetDb);
-const example = JSON.parse(fs.readFileSync(path.resolve("public/examples/gl-fencing-import-example.json"), "utf8"));
+const read = (file: string) => JSON.parse(fs.readFileSync(path.resolve(file), "utf8"));
+/** The file coaches can download on the Import page. */
+const simple = read("public/examples/gl-fencing-import-example.json");
+/** A file in the older, timed form, which still has to work. */
+const example = read("tests/fixtures/import/timed-plan.json");
 
-describe("import format", () => {
-  it("dry-runs the example file without saving anything", async () => {
+describe("import format: exercises with sets and reps", () => {
+  it("imports the example file as drafts, filed under the team's themes", async () => {
+    const coach = await makeUser();
+    const before = await getCurriculum();
+    const report = await runImport(coach, simple, { dryRun: false, trackId: TRACK_A });
+    expect(report.errors).toEqual([]);
+    expect(report.counts.events.created).toBe(3);
+    expect(report.warnings.filter((w) => !w.includes("location"))).toEqual([]);
+    expect(await getCurriculum()).toEqual(before); // every name was found
+    const [first, second, meet] = await listEvents({ from: "2027-02-01", to: "2027-02-28" });
+    expect([first, second, meet].map((e) => [e.kind, e.startTime, e.publication])).toEqual([["practice", "17:30", "draft"], ["practice", "17:30", "draft"], ["meet", "16:00", "draft"]]);
+    const list = toExercises(first.blocks, before);
+    expect(groupByTheme(list).map((g) => [g.theme.name, g.count])).toEqual([["Warm-up", 2], ["Footwork and distance", 2], ["Blade work", 3], ["Bouting and competition", 1], ["Injury prevention", 1], ["Cool-down", 1]]);
+    expect(list[2]).toMatchObject({ name: "Partner mirror", description: "One leads, one keeps the distance.", sets: "3", reps: "2", repsNote: "1 rep = the width of the gym, once for each partner", weapons: [], detailed: false });
+    expect(list[2].category?.name).toBe("Rhythm and tempo changes");
+    expect(list.slice(4, 7).map((e) => e.weapons)).toEqual([["foil"], ["epee"], ["saber"]]);
+    expect(second.privateNotes).toContain("only coaches");
+    const again = await runImport(coach, simple, { dryRun: false, trackId: TRACK_A });
+    expect(again.counts.events).toMatchObject({ created: 0, updated: 0, unchanged: 3 });
+  });
+
+  it("adds a theme or subcategory the team doesn't have yet, once, and says so", async () => {
+    const coach = await makeUser();
+    const row = (theme: string, subcategory?: string) => ({ name: "Something", theme, subcategory });
+    const file = { format: "gl-fencing-plan", version: 1, events: [{ date: "2027-02-01", exercises: [row("Mental game", "Focus"), row("mental game", "Focus"), row("Footwork and distance", "Balance"), { name: "No theme" }] }] };
+    const dry = await runImport(coach, file, { dryRun: true, trackId: TRACK_A });
+    expect(dry.curriculumChanges).toEqual(["New theme: Mental game (all weapons)", "New subcategory: Mental game › Focus", "New subcategory: Footwork and distance › Balance"]);
+    expect((await getCurriculum()).themes.some((t) => t.name === "Mental game")).toBe(false);
+    const report = await runImport(coach, file, { dryRun: false, trackId: TRACK_A });
+    expect(report.ok).toBe(true);
+    const curriculum = await getCurriculum();
+    const [ev] = await listEvents({ from: "2027-02-01", to: "2027-02-01" });
+    expect(toExercises(ev.blocks, curriculum).map((e) => [e.theme.name, e.category?.name ?? null])).toEqual([["Mental game", "Focus"], ["Mental game", "Focus"], ["Footwork and distance", "Balance"], ["Other", null]]);
+  });
+
+  it("points at the exercise that has no name", async () => {
+    const coach = await makeUser();
+    const r = await runImport(coach, { format: "gl-fencing-plan", version: 1, events: [{ date: "2027-02-01", exercises: [{ name: "Jog" }, { name: " " }] }] }, { dryRun: true, trackId: TRACK_A });
+    expect(r.ok).toBe(false);
+    expect(r.errors[0]).toMatch(/events\.0\.exercises\.1\.name/);
+  });
+});
+
+describe("import format: the older, timed form", () => {
+  it("dry-runs a file without saving anything", async () => {
     const coach = await makeUser();
     const report = await runImport(coach, example, { dryRun: true, trackId: TRACK_A });
     expect(report.errors).toEqual([]);
@@ -39,7 +89,7 @@ describe("import format", () => {
     expect(await listDrills()).toEqual([]);
   });
 
-  it("imports drafts with correctly auto-sequenced 150-minute plans and drill snapshots", async () => {
+  it("imports drafts with blocks in sequence and drill snapshots", async () => {
     const coach = await makeUser();
     const report = await runImport(coach, example, { dryRun: false, trackId: TRACK_A });
     expect(report.ok).toBe(true);
@@ -47,8 +97,11 @@ describe("import format", () => {
     expect(events).toHaveLength(3);
     expect(events.every((e) => e.publication === "draft")).toBe(true);
     for (const e of events.filter((x) => x.kind === "practice")) {
-      const t = analyzePractice(e.blocks, e.targetMinutes);
-      expect(t.ok).toBe(true);
+      // every weapon's own blocks plus the shared ones follow each other without a gap or an overlap
+      for (const w of WEAPONS) {
+        const mine = sortBlocks(e.blocks.filter((b) => appliesToWeapon(b, w) && !b.allowOverlap));
+        expect(mine.map((b) => b.start)).toEqual(mine.map((_, i) => mine.slice(0, i).reduce((n, b) => n + b.duration, 0)));
+      }
       expect(e.startTime).toBe("15:30"); // default start applied
       expect(e.endTime).toBe("18:00");
     }

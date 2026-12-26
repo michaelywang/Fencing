@@ -5,10 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api-client";
 import type { EventRecord } from "@/lib/view";
 import { fromDoc } from "@/lib/view";
-import { analyzePractice } from "@/lib/timeline";
+import { countExercises, toExercises } from "@/lib/exercises";
 import type { TemplateDoc } from "@/lib/schemas";
 import { formatClock } from "@/lib/dates";
-import { WEAPONS, WEAPON_LABEL } from "@/lib/weapons";
+import { useCurriculum } from "@/components/CurriculumContext";
+import { PlanGlance } from "@/components/plan/PlanGlance";
 import { PracticePlan } from "@/components/plan/PracticePlan";
 import { Button, EmptyState, Notice, Spinner, inputClass } from "@/components/ui";
 import { Modal, useCoach, useToast } from "./CoachContext";
@@ -35,6 +36,7 @@ export function TemplatesPage() {
   const [date, setDate] = useState(today);
   const [busy, setBusy] = useState(false);
   const { trackId, track } = useTrack();
+  const { curriculum } = useCurriculum();
 
   const load = useCallback(() => {
     api<{ templates: Template[] }>(`/api/templates?track=${trackId}`)
@@ -93,15 +95,14 @@ export function TemplatesPage() {
     <div className="space-y-3">
       <h1 className="text-xl font-bold text-slate-900">Practice templates</h1>
       <p className="text-sm text-slate-600">
-        A template is a reusable practice plan. Create one from any practice (<strong>More → Save as template</strong>), then use it on new dates. Each use creates an independent draft in the track open in this tab.
-        Shared templates appear in every track; “Only in …” templates belong to one track (for experiments or imports).
+        A template is a practice you can use again. Make one from any practice (<strong>More → Save as template</strong>), then use it on a new date. Each use makes its own draft, which you can change freely.
       </p>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {templates === null && !error ? <Spinner label="Loading templates" /> : null}
       {templates?.length === 0 ? <EmptyState title="No templates yet">Open a practice you like and choose More → Save as template.</EmptyState> : null}
       <ul className="grid gap-2 lg:grid-cols-2">
         {templates?.map((t) => {
-          const timing = analyzePractice(t.doc.blocks, t.doc.targetMinutes);
+          const list = toExercises(t.doc.blocks, curriculum).filter((e) => e.name);
           return (
             <li key={t.id} className="rounded-lg border border-slate-200 bg-white p-3">
               <h2 className="font-semibold text-slate-900">
@@ -109,11 +110,12 @@ export function TemplatesPage() {
                 {t.trackId ? <span className="ml-1 rounded bg-amber-100 px-1 text-[11px] font-semibold text-amber-900">Only in {track?.name}</span> : null}
               </h2>
               {t.description ? <p className="text-sm text-slate-700">{t.description}</p> : null}
-              <p className="mt-1 text-xs text-slate-600">
-                {t.doc.blocks.length} blocks · {t.doc.targetMinutes} min target{t.doc.startTime ? ` · starts ${formatClock(t.doc.startTime)}` : ""} ·{" "}
-                {WEAPONS.map((w) => `${WEAPON_LABEL[w]} ${timing.perWeapon[w].coveredMinutes}`).join(", ")}
+              <p className="mt-1 text-sm text-slate-600">
+                {countExercises(list.length)}
+                {t.doc.startTime ? ` · starts at ${formatClock(t.doc.startTime)}` : ""}
               </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <PlanGlance list={list} className="mt-2" />
+              <div className="mt-3 flex flex-wrap gap-1.5">
                 <Button size="sm" variant="primary" onClick={() => { setApplyFor(t); setDate(today); }}>
                   Use on a date…
                 </Button>
@@ -155,7 +157,7 @@ export function TemplatesPage() {
         </label>
       </Modal>
       <Modal open={previewFor !== null} onClose={() => setPreviewFor(null)} title={previewFor?.name ?? "Template"} wide>
-        {previewFor ? <PracticePlan event={fromDoc("template", { ...previewFor.doc, date: today, confirmation: "confirmed", status: "scheduled", cancelReason: "", locationNote: "", meet: null, links: [], completedNotes: "", anchor: false }, locations)} coachView sectionsOpen={false} /> : null}
+        {previewFor ? <PracticePlan event={fromDoc("template", { ...previewFor.doc, date: today, confirmation: "confirmed", status: "scheduled", cancelReason: "", locationNote: "", meet: null, links: [], completedNotes: "", anchor: false }, locations)} coachView /> : null}
       </Modal>
     </div>
   );

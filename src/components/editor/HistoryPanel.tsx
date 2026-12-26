@@ -111,7 +111,7 @@ export function HistoryPanel({ eventId, baseVersion, onRestored, beforeRestore }
         {preview ? (
           <div className="space-y-4">
             <EventSummary event={fromDoc(eventId, preview.doc, locations)} headingLevel={2} />
-            <PracticePlan event={fromDoc(eventId, preview.doc, locations)} coachView sectionsOpen={false} />
+            <PracticePlan event={fromDoc(eventId, preview.doc, locations)} coachView />
           </div>
         ) : null}
       </Modal>

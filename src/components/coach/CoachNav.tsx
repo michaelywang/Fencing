@@ -15,27 +15,28 @@ interface NavLink {
   hint?: string;
 }
 
-/** Everyday planning pages: always visible on iPad and desktop. */
+/** Everyday pages: always visible on iPad and desktop. */
 const PRIMARY: NavLink[] = [
   { href: "/coach/week", label: "Week" },
   { href: "/coach/calendar", label: "Month" },
   { href: "/coach/season", label: "Season" },
-  { href: "/coach/drills", label: "Drills" },
+  { href: "/coach/drills", label: "Exercises" },
   { href: "/coach/curriculum", label: "Themes" },
   { href: "/coach/competitions", label: "Meets" },
   { href: "/coach/publish", label: "Publish" },
   { href: "/coach/posts", label: "Posts" },
+  { href: "/coach/pages", label: "Pages" },
 ];
 
-/** Public pages that aren't part of a planning track. */
+/** The rest of the team hub: not part of a planning track either. */
 const HUB: NavLink[] = [
-  { href: "/coach/pages", label: "Pages", hint: "Team Guide, Team Life, Learn Fencing, Resources" },
   { href: "/coach/roster", label: "Roster", hint: "Fencers by squad" },
   { href: "/coach/results", label: "Results", hint: "Enter team scores" },
 ];
 
 /** Occasional tools, grouped under “More”. */
 const MORE: NavLink[] = [
+  { href: "/coach/log", label: "Practice log", hint: "Look back, or download a spreadsheet" },
   { href: "/coach/import", label: "Import a plan", hint: "Load a JSON season plan into a track" },
   { href: "/coach/tracks", label: "Tracks", hint: "Compare alternative plans (A/B/C)" },
   { href: "/coach/templates", label: "Templates", hint: "Reusable practice outlines" },
@@ -149,7 +150,7 @@ export function CoachNav() {
           </ul>
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <Link href="/" target="_blank" className="hidden rounded-md px-2 py-1 text-sm font-semibold text-blue-100 underline hover:text-white sm:inline">
+          <Link href="/" target="_blank" className="hidden rounded-md px-2 py-1 text-sm font-semibold text-blue-100 underline hover:text-white sm:inline lg:hidden xl:inline">
             Public site ↗
           </Link>
           <div className="relative" ref={menuRef}>
@@ -160,7 +161,7 @@ export function CoachNav() {
               onClick={() => setMenu((v) => !v)}
               className="touch-target flex h-9 items-center gap-1 rounded-md bg-white/10 px-2.5 text-sm font-semibold hover:bg-white/20"
             >
-              <span className="hidden lg:inline">{user.name}</span>
+              <span className="hidden max-w-28 truncate lg:inline xl:max-w-48">{user.name}</span>
               <span className="lg:hidden">Menu</span>
               <span aria-hidden>▾</span>
             </button>

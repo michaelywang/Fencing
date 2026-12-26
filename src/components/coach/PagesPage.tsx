@@ -3,43 +3,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { SectionContent } from "@/components/hub/SectionCard";
 import { useSyncedState } from "@/components/hooks";
-import { Button, Card, Notice, cx } from "@/components/ui";
-import { api, ApiError } from "@/lib/api-client";
-import type { HubLink } from "@/lib/hub/links";
-import { DIAGRAMS, DIAGRAM_LABEL, HUB_PAGES, HUB_PAGE_HINT, HUB_PAGE_LABEL, sectionHref, sectionInputSchema, type CoachSection, type DiagramKey, type HubPage, type SectionInput } from "@/lib/hub/pages";
+import { Button, Card, cx } from "@/components/ui";
+import { api } from "@/lib/api-client";
+import { HUB_PAGES, HUB_PAGE_HINT, HUB_PAGE_LABEL, sectionHref, type CoachSection, type HubPage } from "@/lib/hub/pages";
 import { useToast } from "./CoachContext";
-import { CoachPageHeader, ConflictNotice, FORMAT_HINT, Field, LinksEditor, confirmDiscard, errorsByPath, fieldClass, focusFirstError, messageOf, useUnsavedWarning } from "./hubForm";
-
-interface Draft {
-  title: string;
-  body: string;
-  links: HubLink[];
-  videos: Array<{ title: string; url: string }>;
-  diagrams: DiagramKey[];
-  coachNote: string;
-}
-const toDraft = (s: CoachSection | null): Draft => ({
-  title: s?.title ?? "",
-  body: s?.body ?? "",
-  links: s?.links ?? [],
-  videos: s?.videos.map((v) => ({ title: v.title, url: `https://www.youtube.com/watch?v=${v.id}` })) ?? [],
-  diagrams: s?.diagrams ?? [],
-  coachNote: s?.coachNote ?? "",
-});
-const toInput = (d: Draft, published: boolean) => ({
-  ...d,
-  links: d.links.filter((l) => l.label.trim() || l.url.trim()),
-  videos: d.videos.filter((v) => v.title.trim() || v.url.trim()),
-  published,
-});
-const stored = (s: CoachSection, published: boolean) => toInput(toDraft(s), published);
+import { CoachPageHeader, messageOf } from "./hubForm";
+import { ClassroomLink, QuickAdd } from "./ResourceTools";
+import { SectionEditor } from "./SectionEditor";
+import { asInput, contents, isEmpty } from "./sectionDraft";
 
 const TODO_SHOWN = 4;
-
-/** A section with nothing to show would be an empty heading on the public page. */
-const isEmpty = (s: Pick<SectionInput, "body" | "links" | "videos" | "diagrams">) => !s.body.trim() && !s.links.length && !s.videos.length && !s.diagrams.length;
 
 export function PagesPage({ sections: loaded, initialPage }: { sections: CoachSection[]; initialPage: HubPage }) {
   const router = useRouter();
@@ -62,7 +36,7 @@ export function PagesPage({ sections: loaded, initialPage }: { sections: CoachSe
   async function togglePublished(s: CoachSection) {
     setBusy(true);
     try {
-      const r = await api<{ section: CoachSection }>(`/api/pages/${s.id}`, { method: "PUT", body: { baseVersion: s.version, section: stored(s, !s.published) } });
+      const r = await api<{ section: CoachSection }>(`/api/pages/${s.id}`, { method: "PUT", body: { baseVersion: s.version, section: asInput(s, !s.published) } });
       replace(r.section);
       toast({ tone: "success", message: r.section.published ? `“${s.title}” is on the public site.` : `“${s.title}” is off the public site.` });
     } catch (e) {
@@ -125,10 +99,10 @@ export function PagesPage({ sections: loaded, initialPage }: { sections: CoachSe
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      <CoachPageHeader title="Pages">The text families read. Changes to a published section show on the site as soon as you save.</CoachPageHeader>
+      <CoachPageHeader title="Pages">Everything families read besides the schedule. Changes to a published section show on the site as soon as you save.</CoachPageHeader>
 
       {todo.length ? (
-        <details className="rounded-lg border border-amber-300 bg-amber-50" open data-testid="to-finish">
+        <details className="overflow-hidden rounded-lg border border-amber-300 bg-amber-50" data-testid="to-finish">
           <summary className="flex min-h-11 items-center justify-between px-4 py-2 text-base font-bold text-amber-950">
             To finish ({todo.length}) <span aria-hidden>▾</span>
           </summary>
@@ -163,10 +137,14 @@ export function PagesPage({ sections: loaded, initialPage }: { sections: CoachSe
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-prose text-sm text-slate-700">{HUB_PAGE_HINT[page]}</p>
-        <Button variant="primary" onClick={() => open("new")}>
-          Add a section
-        </Button>
+        <Button onClick={() => open("new")}>Add a section</Button>
       </div>
+      {page === "resources" ? (
+        <div className="space-y-3">
+          <ClassroomLink sections={sections} onSaved={replace} />
+          <QuickAdd sections={sections} onSaved={replace} />
+        </div>
+      ) : null}
       <ol className="space-y-2">
         {list.map((s, i) => (
           <li key={s.id}>
@@ -183,6 +161,7 @@ export function PagesPage({ sections: loaded, initialPage }: { sections: CoachSe
                 <p className="text-base font-semibold leading-snug text-slate-900">{s.title}</p>
                 <p className={cx("text-sm font-semibold", s.published ? "text-emerald-800" : "text-amber-900")}>
                   {s.published ? "Published" : "Not published"}
+                  {contents(s) ? <span className="font-normal text-slate-600"> · {contents(s)}</span> : null}
                   {s.published ? (
                     <Link href={sectionHref(s.page, s.key)} target="_blank" className="ml-2 font-semibold text-gl-blue underline">
                       View ↗
@@ -205,153 +184,5 @@ export function PagesPage({ sections: loaded, initialPage }: { sections: CoachSe
         ))}
       </ol>
     </div>
-  );
-}
-
-function SectionEditor({ page, section, onCancel, onSaved, onReload, onDelete }: { page: HubPage; section: CoachSection | null; onCancel: () => void; onSaved: (s: CoachSection) => void; onReload: (s: CoachSection) => void; onDelete?: () => void }) {
-  const [start] = useState(() => toDraft(section));
-  const [d, setD] = useState(start);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [error, setError] = useState<string | null>(null);
-  const [conflict, setConflict] = useState<{ message: string; latest: CoachSection | null } | null>(null);
-  const [preview, setPreview] = useState<SectionInput | null>(null);
-  const [busy, setBusy] = useState(false);
-  const dirty = JSON.stringify(d) !== JSON.stringify(start);
-  useUnsavedWarning(dirty);
-  const set = (patch: Partial<Draft>) => setD((c) => ({ ...c, ...patch }));
-
-  function check(published: boolean): SectionInput | null {
-    const r = sectionInputSchema.safeParse(toInput(d, published));
-    if (!r.success) {
-      setErrors(errorsByPath(r.error));
-      focusFirstError();
-      return null;
-    }
-    if (published && isEmpty(r.data)) {
-      setErrors({ body: "Add text or a link before publishing" });
-      return null;
-    }
-    setErrors({});
-    return r.data;
-  }
-
-  async function save(published: boolean) {
-    if (!check(published)) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const body = toInput(d, published);
-      const r = section
-        ? await api<{ section: CoachSection }>(`/api/pages/${section.id}`, { method: "PUT", body: { baseVersion: section.version, section: body } })
-        : await api<{ section: CoachSection }>("/api/pages", { body: { page, section: body } });
-      onSaved(r.section);
-    } catch (e) {
-      if (e instanceof ApiError && e.isConflict) setConflict({ message: e.message, latest: (e.details as { section?: CoachSection } | null)?.section ?? null });
-      else setError(messageOf(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form
-      className="mx-auto max-w-3xl space-y-5"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save(section?.published ?? false);
-      }}
-    >
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="text-sm font-semibold text-slate-600">{HUB_PAGE_LABEL[page]}</p>
-          <h1 className="text-2xl font-bold text-slate-900">{section ? "Edit section" : "New section"}</h1>
-        </div>
-        <Button variant="ghost" onClick={() => confirmDiscard(dirty) && onCancel()}>
-          Cancel
-        </Button>
-      </div>
-      {conflict ? <ConflictNotice message={conflict.message} onReload={() => (conflict.latest ? onReload(conflict.latest) : onCancel())} /> : null}
-      <Field label="Title" error={errors.title}>
-        {(p) => <input {...p} className={fieldClass} maxLength={120} value={d.title} onChange={(e) => set({ title: e.target.value })} />}
-      </Field>
-      {page === "home" ? null : (
-        <Field label="Text" error={errors.body} hint={<>{FORMAT_HINT} A line that is only bold becomes a heading.</>}>
-          {(p) => <textarea {...p} rows={14} className={fieldClass} value={d.body} onChange={(e) => set({ body: e.target.value })} />}
-        </Field>
-      )}
-      {page === "home" && errors.body ? <Notice tone="error">Add a link before publishing.</Notice> : null}
-      <LinksEditor links={d.links} onChange={(links) => set({ links })} max={page === "home" ? 1 : 12} errors={errors} label={page === "home" ? "Where the button goes" : "Link buttons"} />
-      {page === "home" ? null : (
-        <>
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-semibold text-slate-900">YouTube videos</legend>
-            {d.videos.map((v, i) => (
-              <div key={i} className="space-y-1 rounded-md border border-slate-200 bg-slate-50 p-2">
-                <div className="flex flex-col gap-1.5 sm:flex-row">
-                  <input className={cx(fieldClass, "sm:max-w-56")} aria-label={`Video ${i + 1} title`} placeholder="Title" value={v.title} onChange={(e) => set({ videos: d.videos.map((x, n) => (n === i ? { ...x, title: e.target.value } : x)) })} />
-                  <input className={fieldClass} aria-label={`Video ${i + 1} YouTube link`} placeholder="https://www.youtube.com/watch?v=…" inputMode="url" autoCapitalize="none" value={v.url} onChange={(e) => set({ videos: d.videos.map((x, n) => (n === i ? { ...x, url: e.target.value } : x)) })} />
-                  <Button variant="ghost" aria-label={`Remove video ${i + 1}`} onClick={() => set({ videos: d.videos.filter((_, n) => n !== i) })}>
-                    Remove
-                  </Button>
-                </div>
-                {errors[`videos.${i}`] ?? errors[`videos.${i}.url`] ? <p className="text-sm font-semibold text-red-800">{errors[`videos.${i}`] ?? errors[`videos.${i}.url`]}</p> : null}
-              </div>
-            ))}
-            {d.videos.length < 6 ? (
-              <Button size="sm" onClick={() => set({ videos: [...d.videos, { title: "", url: "" }] })}>
-                + Add a video
-              </Button>
-            ) : null}
-          </fieldset>
-          <details className="rounded-lg border border-slate-200 bg-white p-4" open={d.diagrams.length > 0 || undefined}>
-            <summary className="flex min-h-11 items-center justify-between text-sm font-semibold text-slate-900">
-              Built-in drawings (up to 3) <span aria-hidden>▾</span>
-            </summary>
-            <div className="mt-2 grid gap-x-4 sm:grid-cols-2">
-              {DIAGRAMS.map((k) => (
-                <label key={k} className="flex min-h-11 items-center gap-3 text-sm text-slate-900">
-                  <input type="checkbox" className="h-5 w-5" checked={d.diagrams.includes(k)} disabled={!d.diagrams.includes(k) && d.diagrams.length >= 3} onChange={(e) => set({ diagrams: e.target.checked ? [...d.diagrams, k] : d.diagrams.filter((x) => x !== k) })} />
-                  {DIAGRAM_LABEL[k]}
-                </label>
-              ))}
-            </div>
-          </details>
-        </>
-      )}
-      <Field label="Private note to coaches" hint="Only coaches see this.">
-        {(p) => <textarea {...p} rows={2} className={fieldClass} value={d.coachNote} onChange={(e) => set({ coachNote: e.target.value })} />}
-      </Field>
-      {Object.keys(errors).length ? <Notice tone="error">Check the marked fields: {Object.values(errors)[0]}.</Notice> : null}
-      {error ? <Notice tone="error">{error}</Notice> : null}
-      <div className="flex flex-wrap gap-2">
-        {section?.published ? (
-          <Button type="submit" variant="primary" disabled={busy}>
-            Save changes
-          </Button>
-        ) : (
-          <>
-            <Button variant="primary" disabled={busy} onClick={() => void save(true)}>
-              Save and publish
-            </Button>
-            <Button type="submit" disabled={busy}>
-              Save without publishing
-            </Button>
-          </>
-        )}
-        {page === "home" ? null : <Button onClick={() => setPreview(preview ? null : check(false))}>{preview ? "Hide preview" : "Preview"}</Button>}
-        {onDelete ? (
-          <Button variant="danger" className="ml-auto" onClick={onDelete}>
-            Delete section
-          </Button>
-        ) : null}
-      </div>
-      {preview ? (
-        <section aria-label="Preview" className="space-y-3 rounded-lg border-2 border-dashed border-slate-300 bg-white p-4" data-testid="section-preview">
-          <h2 className="font-display text-2xl font-bold text-gl-blue">{preview.title}</h2>
-          <SectionContent section={{ key: section?.key ?? "preview", ...preview }} />
-        </section>
-      ) : null}
-    </form>
   );
 }

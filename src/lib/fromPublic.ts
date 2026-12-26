@@ -71,6 +71,7 @@ export function publicToDoc(p: PublicEvent, opts: { locationId: string | null; c
         variations: { ...b.variations },
         links: b.links.map((l) => ({ ...l })),
         summary: b.summary ?? "",
+        repsNote: b.repsNote ?? "",
         diagram: b.diagram ?? "",
         imageId: b.imageId ?? null,
         themeId: b.themeId ?? null,

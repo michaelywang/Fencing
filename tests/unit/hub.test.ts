@@ -3,7 +3,7 @@ import { homeUntilDate, isOnHome, isUrgentNow, needsResponse, postInputSchema, s
 import { hubHref, isSitePath } from "@/lib/hub/links";
 import { initialsOf, parseRoster, rosterCsv } from "@/lib/hub/roster";
 import { resultInputSchema, resultWarnings, seasonRecord, recordText } from "@/lib/hub/results";
-import { DIAGRAMS, parseGlossary, sectionInputSchema } from "@/lib/hub/pages";
+import { DIAGRAMS, parseGlossary, sectionHref, sectionInputSchema, stepGroups } from "@/lib/hub/pages";
 import { attentionIssues, clockMentions, meetTimes, normalCase, publicTitle } from "@/lib/meets";
 import { addDays, todayInTimeZone } from "@/lib/dates";
 
@@ -122,6 +122,25 @@ describe("page sections", () => {
     expect(sectionInputSchema.safeParse({ ...base, videos: [{ title: "V", url: "https://evil.test/v" }] }).success).toBe(false);
     expect(sectionInputSchema.safeParse({ ...base, diagrams: ["nope"] }).success).toBe(false);
     expect(sectionInputSchema.parse({ ...base, diagrams: [DIAGRAMS[0]] }).published).toBe(false);
+  });
+  it("keeps exercises with sets, reps and a video, and asks for a name", () => {
+    const parse = (exercises: unknown[]) => sectionInputSchema.safeParse({ title: "T", exercises });
+    const ok = parse([{ name: " Heel raise ", sets: "2", reps: "12", repsNote: "each leg", video: "youtu.be/kTw05gC2T9Y" }, { name: "Plank" }]);
+    expect(ok.success && ok.data.exercises).toEqual([
+      { group: "", name: "Heel raise", description: "", sets: "2", reps: "12", repsNote: "each leg", video: "https://youtu.be/kTw05gC2T9Y" },
+      { group: "", name: "Plank", description: "", sets: "", reps: "", repsNote: "", video: "" },
+    ]);
+    expect(parse([{ name: " ", sets: "2" }]).error?.issues[0]).toMatchObject({ path: ["exercises", 0, "name"], message: "Give each exercise a name" });
+    expect(parse([{ name: "X", video: "javascript:alert(1)" }]).success).toBe(false);
+  });
+  it("puts exercises under their step headings", () => {
+    const list = sectionInputSchema.parse({ title: "T", exercises: [{ name: "A" }, { group: "Step 1", name: "B" }, { group: "Step 1 ", name: "C", video: "https://youtu.be/kTw05gC2T9Y" }, { group: "Step 2", name: "D" }] }).exercises;
+    const groups = stepGroups(list);
+    expect(groups.map((g) => [g.heading, g.rows.map((r) => r.name)])).toEqual([[null, ["A"]], ["Step 1", ["B", "C"]], ["Step 2", ["D"]]]);
+    expect(groups[1].rows[1].links).toEqual([{ label: "", url: "https://youtu.be/kTw05gC2T9Y" }]);
+  });
+  it("knows the public address of each section", () => {
+    expect([sectionHref("prevent", "knees"), sectionHref("recover", "concussion"), sectionHref("resources", "videos"), sectionHref("learn", "weapons"), sectionHref("home", "x")]).toEqual(["/injury-care#knees", "/injury-care/recover#concussion", "/resources#videos", "/learn/weapons", "/"]);
   });
   it("reads glossary lines", () => {
     expect(parseGlossary("Intro\n**Parry:** A block.\n- **Halt**: Stop.")).toEqual([{ term: "Halt", meaning: "Stop." }, { term: "Parry", meaning: "A block." }]);

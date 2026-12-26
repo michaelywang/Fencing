@@ -5,7 +5,6 @@ import { drills, events, phases, publicEvents, seasons, templates, tracks } from
 import { drillInputSchema, eventDocSchema, phaseInputSchema, seasonInputSchema, templateInputSchema, type TemplateDoc } from "@/lib/schemas";
 import type { LibraryDrill } from "@/lib/drills";
 import { isISODate } from "@/lib/dates";
-import { WEAPONS } from "@/lib/weapons";
 import { AppError, ConflictError, badRequest, notFound } from "@/server/errors";
 import type { SessionUser } from "@/server/auth/sessions";
 import { createEvent, getEvent, isUuid, type EventRecord } from "./events";
@@ -59,54 +58,15 @@ function libraryScope(table: typeof drills | typeof templates, trackId: string |
 // ---------------------------------------------------------------------------
 // Drill library
 // ---------------------------------------------------------------------------
-export interface DrillFilters {
-  q?: string;
-  weapon?: string;
-  skill?: string;
-  level?: string;
-  maxDuration?: number;
-  equipment?: string;
-  tag?: string;
-  deleted?: boolean;
-  /** Include this track's track-only drills alongside the shared library. */
-  trackId?: string | null;
-}
-
-export async function listDrills(filters: DrillFilters = {}, db: DbOrTx = getDb()) {
-  const where: SQL[] = [filters.deleted ? isNotNull(drills.deletedAt) : isNull(drills.deletedAt), libraryScope(drills, filters.trackId)];
-  const q = filters.q?.trim().slice(0, 100);
-  if (q) {
-    const like = `%${q.replace(/[%_\\]/g, (c) => "\\" + c)}%`;
-    where.push(
-      sql`(${drills.title} ILIKE ${like} OR ${drills.details}->>'objective' ILIKE ${like} OR array_to_string(${drills.tags}, ' ') ILIKE ${like} OR array_to_string(${drills.skills}, ' ') ILIKE ${like})`,
-    );
-  }
-  if (filters.weapon && (WEAPONS as readonly string[]).includes(filters.weapon)) {
-    where.push(sql`(cardinality(${drills.weapons}) = 0 OR ${filters.weapon} = ANY(${drills.weapons}))`);
-  }
-  if (filters.skill) where.push(sql`${filters.skill} = ANY(${drills.skills})`);
-  if (filters.equipment) where.push(sql`${filters.equipment} = ANY(${drills.equipment})`);
-  if (filters.tag) where.push(sql`${filters.tag} = ANY(${drills.tags})`);
-  if (filters.level && ["beginner", "intermediate", "experienced"].includes(filters.level)) {
-    where.push(sql`(${drills.level} = ${filters.level} OR ${drills.level} = 'all')`);
-  }
-  if (filters.maxDuration && Number.isFinite(filters.maxDuration)) {
-    where.push(sql`(${drills.durationMin} IS NULL OR ${drills.durationMin} <= ${filters.maxDuration})`);
-  }
-  const rows = await db.select().from(drills).where(and(...where)).orderBy(asc(drills.title)).limit(500);
+/** Shared exercises, plus the given track's own. */
+export async function listDrills(opts: { deleted?: boolean; trackId?: string | null } = {}, db: DbOrTx = getDb()) {
+  const rows = await db
+    .select()
+    .from(drills)
+    .where(and(opts.deleted ? isNotNull(drills.deletedAt) : isNull(drills.deletedAt), libraryScope(drills, opts.trackId)))
+    .orderBy(asc(drills.title))
+    .limit(500);
   return rows.map(toDrill);
-}
-
-export async function drillFacets() {
-  const db = getDb();
-  const result = await db.execute<{ skills: string[] | null; equipment: string[] | null; tags: string[] | null }>(sql`
-    SELECT
-      (SELECT array_agg(DISTINCT s ORDER BY s) FROM drills, unnest(skills) s WHERE deleted_at IS NULL) AS skills,
-      (SELECT array_agg(DISTINCT e ORDER BY e) FROM drills, unnest(equipment) e WHERE deleted_at IS NULL) AS equipment,
-      (SELECT array_agg(DISTINCT t ORDER BY t) FROM drills, unnest(tags) t WHERE deleted_at IS NULL) AS tags
-  `);
-  const row = result.rows[0] ?? { skills: [], equipment: [], tags: [] };
-  return { skills: row.skills ?? [], equipment: row.equipment ?? [], tags: row.tags ?? [] };
 }
 
 export async function getDrill(id: string, db: DbOrTx = getDb()) {

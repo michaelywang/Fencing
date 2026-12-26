@@ -7,54 +7,43 @@ import type { SessionUser } from "@/server/auth/sessions";
 import type { EventDoc } from "@/lib/schemas";
 import { COMPETITION_KINDS, PLAN_KINDS, type EventKind } from "@/lib/constants";
 import { addDays, formatDateMedium, isISODate, todayInTimeZone } from "@/lib/dates";
+import type { Curriculum } from "@/lib/curriculum";
+import { themeMix, toExercises } from "@/lib/exercises";
 import { displayTitle } from "@/lib/practice";
 import type { EventRecord } from "@/lib/view";
-import { SHIFT_MAX_DAYS, SHIFT_MAX_PRACTICES, dayMinutes, emptyPlan, looksLikeAnchor, planMinutes, planOf, shiftSteps, withPlan, type PlanBrief, type ShiftDay, type ShiftPreview, type ShiftResult } from "@/lib/shift";
+import { SHIFT_MAX_DAYS, SHIFT_MAX_PRACTICES, emptyPlan, looksLikeAnchor, planOf, shiftSteps, withPlan, type PlanBrief, type ShiftDay, type ShiftPreview, type ShiftResult } from "@/lib/shift";
 import { liveRow, lockSeason } from "@/server/live/store";
 import { getEvent, lockRow, rowToDoc, saveEventTx, selectRecords, type EventRow } from "./events";
+import { getCurriculum } from "./curriculum";
 import { getSettings } from "./settings";
 import { getTrack, lockTrack } from "./scope";
 import { runOperation } from "./operations";
 import { publishInTx, publishStatusOnly } from "./publishing";
 import { isUuid } from "./ids";
 
-const NON_DRILL = new Set(["break", "equipment", "closing"]);
-
-function brief(doc: EventDoc): PlanBrief {
-  const counts = new Map<string, number>();
-  let drills = 0;
-  for (const b of doc.blocks) {
-    if (NON_DRILL.has(b.category)) continue;
-    drills++;
-    if (b.themeId) counts.set(b.themeId, (counts.get(b.themeId) ?? 0) + 1);
-  }
-  return {
-    title: displayTitle(doc),
-    theme: doc.theme,
-    kind: doc.kind,
-    drills,
-    minutes: planMinutes(doc),
-    themes: [...counts].map(([themeId, count]) => ({ themeId, count })).sort((a, b) => b.count - a.count),
-  };
-}
+const brief = (doc: EventDoc, curriculum: Curriculum): PlanBrief => ({
+  title: displayTitle(doc),
+  theme: doc.theme,
+  kind: doc.kind,
+  mix: themeMix(toExercises(doc.blocks, curriculum)),
+});
 
 const isLogged = (doc: EventDoc) => !!doc.completedNotes.trim() || doc.blocks.some((b) => b.done !== null);
 
-function dayOf(rec: { id: string; version: number; live?: { present: boolean }; publication?: EventRecord["publication"] }, doc: EventDoc, kept: boolean): ShiftDay {
+function dayOf(rec: { id: string; version: number; live?: { present: boolean }; publication?: EventRecord["publication"] }, doc: EventDoc, kept: boolean, curriculum: Curriculum): ShiftDay {
   return {
     rowId: rec.id,
     version: rec.version,
     date: doc.date,
     startTime: doc.startTime,
     endTime: doc.endTime,
-    dayMinutes: dayMinutes(doc),
     anchor: doc.anchor,
     suggested: looksLikeAnchor(doc),
     logged: isLogged(doc),
     kept,
     live: rec.live?.present ?? false,
     publication: rec.publication ?? "draft",
-    plan: brief(doc),
+    plan: brief(doc, curriculum),
   };
 }
 
@@ -113,7 +102,7 @@ export async function previewShift(rowId: string, input: WindowInput): Promise<S
   assertCancelable(rec);
   const track = await getTrack(rec.trackId, db);
   if (!track || track.deletedAt) throw notFound("That planning track no longer exists.");
-  const settings = await getSettings(db);
+  const [settings, curriculum] = await Promise.all([getSettings(db), getCurriculum(db)]);
   const today = todayInTimeZone(settings.timezone);
   const comp = await nextCompetition(db, rec.trackId, rec.date);
   const w = resolveWindow(rec, today, comp, input);
@@ -124,10 +113,10 @@ export async function previewShift(rowId: string, input: WindowInput): Promise<S
   const byId = new Map(recs.map((r) => [r.id, r]));
   const days = ids.flatMap((id) => {
     const r = byId.get(id);
-    return r ? [dayOf(r, r, keptFor(r, id, input.keep))] : [];
+    return r ? [dayOf(r, r, keptFor(r, id, input.keep), curriculum)] : [];
   });
   return {
-    canceled: { ...dayOf(rec, rec, false), reason: rec.cancelReason },
+    canceled: { ...dayOf(rec, rec, false, curriculum), reason: rec.cancelReason },
     nextCompetition: comp,
     until: w.until,
     defaultUntil: w.defaultUntil,

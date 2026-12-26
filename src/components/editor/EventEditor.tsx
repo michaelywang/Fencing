@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api-client";
 import { addDays, formatClockRange, formatDateMedium, formatTimestamp, isISODate } from "@/lib/dates";
 import { displayTitle } from "@/lib/practice";
-import { analyzePractice, summarizeIssues } from "@/lib/timeline";
 import { PLAN_KINDS } from "@/lib/constants";
+import { isBlank } from "@/lib/exercises";
 import { fromDoc, type EventRecord } from "@/lib/view";
 import type { EventDoc } from "@/lib/schemas";
 import { CanceledBadge, DemoBadge, EventTypeBadge, PublicationBadge, TentativeBadge } from "@/components/badges";
@@ -16,7 +16,7 @@ import { EventSummary } from "@/components/plan/EventSummary";
 import { PracticePlan } from "@/components/plan/PracticePlan";
 import { Button, Notice, cx, inputClass } from "@/components/ui";
 import { useEventEditor, docFromRecord, type SaveStatus } from "./useEventEditor";
-import { PlanEditor } from "./PlanEditor";
+import { ExerciseEditor } from "./ExerciseEditor";
 import { DetailsForm, NotesForm } from "./DetailsForm";
 import { HistoryPanel } from "./HistoryPanel";
 import { CheckboxField } from "./fields";
@@ -56,8 +56,6 @@ export function EventEditor({ initial, mode, onClose, onChange, onDeleted, onCre
   const tq = `track=${record.trackId}`;
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState(false);
-  const timeline = useMemo(() => (isPlan && doc.blocks.length ? analyzePractice(doc.blocks, doc.targetMinutes) : null), [isPlan, doc.blocks, doc.targetMinutes]);
-  const warnings = timeline ? summarizeIssues(timeline) : [];
   const publication = record.publication;
 
   // Keyboard: Ctrl/Cmd+S saves immediately.
@@ -171,13 +169,64 @@ export function EventEditor({ initial, mode, onClose, onChange, onDeleted, onCre
   }
 
   const tabs: Array<{ key: Tab; label: string }> = [
-    ...(isPlan ? [{ key: "plan" as Tab, label: "Plan" }] : []),
+    ...(isPlan ? [{ key: "plan" as Tab, label: "Exercises" }] : []),
     { key: "details", label: "Details" },
     { key: "notes", label: "Private notes" },
-    { key: "view", label: "Run view" },
+    { key: "view", label: "Preview" },
     { key: "history", label: "History" },
-    ...(!isPlan && doc.blocks.length ? [{ key: "plan" as Tab, label: "Plan" }] : []),
+    ...(!isPlan && doc.blocks.length ? [{ key: "plan" as Tab, label: "Exercises" }] : []),
   ];
+
+  const choose = (d: NonNullable<typeof dialog>) => {
+    setMenu(false);
+    setDialog(d);
+  };
+  const actions = (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {publication === "draft" ? (
+        <Button size="sm" variant="publish" onClick={() => setDialog("publish")} disabled={busy}>
+          Publish
+        </Button>
+      ) : publication === "changed" ? (
+        <>
+          <Button size="sm" variant="publish" onClick={() => setDialog("publish")} disabled={busy}>
+            Save &amp; publish changes
+          </Button>
+          <Button size="sm" onClick={() => setDialog("discard")} disabled={busy}>
+            Discard changes
+          </Button>
+        </>
+      ) : (
+        <span className="inline-flex h-8 items-center rounded-md bg-emerald-50 px-2.5 text-sm font-semibold text-emerald-900">✓ Live and up to date</span>
+      )}
+      <Button size="sm" onClick={openPreview}>
+        Preview as students see it
+      </Button>
+      {publication !== "draft" ? (
+        <a href={`/e/${record.logicalId}`} target="_blank" rel="noopener" className="touch-target inline-flex h-8 items-center rounded-md px-2 text-sm font-semibold text-gl-blue underline">
+          View live ↗
+        </a>
+      ) : null}
+      <div className="relative ml-auto" onKeyDown={(e) => e.key === "Escape" && setMenu(false)}>
+        {menu ? <div aria-hidden className="fixed inset-0 z-10" onClick={() => setMenu(false)} /> : null}
+        <Button size="sm" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
+          More ▾
+        </Button>
+        {menu ? (
+          <div role="menu" className="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-xl">
+            <MenuItem onClick={() => choose("duplicate")}>Duplicate to other dates…</MenuItem>
+            <MenuItem onClick={() => choose("template")}>Save as template…</MenuItem>
+            <MenuItem onClick={() => choose("cancel")}>{doc.status === "canceled" ? "Reinstate event…" : isPlan ? "Cancel practice (move plans?)…" : "Cancel event…"}</MenuItem>
+            {record.live.present ? <MenuItem onClick={() => choose("logistics")}>Quick logistics update (publish now)…</MenuItem> : null}
+            {publication !== "draft" ? <MenuItem onClick={() => choose("unpublish")}>Unpublish (hide from students)</MenuItem> : null}
+            <MenuItem danger onClick={() => choose("delete")}>
+              Delete…
+            </MenuItem>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
 
   return (
     <div className={cx("flex flex-col bg-white", mode === "panel" ? "h-full" : "rounded-lg border border-slate-200")}>
@@ -211,50 +260,10 @@ export function EventEditor({ initial, mode, onClose, onChange, onDeleted, onCre
           ) : null}
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {publication === "draft" ? (
-            <Button size="sm" variant="publish" onClick={() => setDialog("publish")} disabled={busy}>
-              Publish
-            </Button>
-          ) : publication === "changed" ? (
-            <>
-              <Button size="sm" variant="publish" onClick={() => setDialog("publish")} disabled={busy}>
-                Save &amp; publish changes
-              </Button>
-              <Button size="sm" onClick={() => setDialog("discard")} disabled={busy}>
-                Discard changes
-              </Button>
-            </>
-          ) : (
-            <span className="inline-flex h-8 items-center rounded-md bg-emerald-50 px-2.5 text-sm font-semibold text-emerald-900">✓ Live and up to date</span>
-          )}
-          <Button size="sm" onClick={openPreview}>
-            Preview as students see it
-          </Button>
-          {publication !== "draft" ? (
-            <a href={`/e/${record.logicalId}`} target="_blank" rel="noopener" className="touch-target inline-flex h-8 items-center rounded-md px-2 text-sm font-semibold text-gl-blue underline">
-              View live ↗
-            </a>
-          ) : null}
-          <div className="relative ml-auto">
-            <Button size="sm" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
-              More ▾
-            </Button>
-            {menu ? (
-              <div role="menu" className="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-xl">
-                <MenuItem onClick={() => setDialog("duplicate")}>Duplicate to other dates…</MenuItem>
-                <MenuItem onClick={() => setDialog("template")}>Save as template…</MenuItem>
-                <MenuItem onClick={() => setDialog("cancel")}>{doc.status === "canceled" ? "Reinstate event…" : isPlan ? "Cancel practice (move plans?)…" : "Cancel event…"}</MenuItem>
-                {record.live.present ? <MenuItem onClick={() => setDialog("logistics")}>Quick logistics update (publish now)…</MenuItem> : null}
-                {publication !== "draft" ? <MenuItem onClick={() => setDialog("unpublish")}>Unpublish (hide from students)</MenuItem> : null}
-                <MenuItem danger onClick={() => setDialog("delete")}>
-                  Delete…
-                </MenuItem>
-              </div>
-            ) : null}
-          </div>
-        </div>
+        <div className="mt-2 hidden sm:block">{actions}</div>
       </div>
+      {/* On a phone only the title stays in view, so there is room to type. */}
+      <div className="border-b border-slate-200 px-3 py-2 sm:hidden">{actions}</div>
 
       {/* Body */}
       <div className={cx("space-y-3 px-3 py-3", mode === "panel" && "flex-1 overflow-y-auto")}>
@@ -318,13 +327,22 @@ export function EventEditor({ initial, mode, onClose, onChange, onDeleted, onCre
               className={cx("touch-target -mb-px rounded-t-md border-b-2 px-3 py-1.5 text-sm font-semibold", tab === t.key ? "border-gl-blue text-gl-blue" : "border-transparent text-slate-600 hover:text-slate-900")}
             >
               {t.label}
-              {t.key === "plan" && warnings.length ? <span className="ml-1 rounded bg-amber-100 px-1 text-[11px] text-amber-900">⚠ {warnings.length}</span> : null}
             </button>
           ))}
         </div>
 
         <div role="tabpanel">
-          {tab === "plan" ? <PlanEditor doc={doc} update={ed.update} wide={mode === "page"} /> : null}
+          {tab === "plan" ? (
+            <div className={cx(mode === "page" && "xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] xl:items-start xl:gap-6")}>
+              <ExerciseEditor doc={doc} update={ed.update} eventId={record.id} trackId={record.trackId} />
+              {mode === "page" ? (
+                <section aria-label="What students see" className="hidden space-y-2 xl:block">
+                  <h3 className="text-sm font-bold text-slate-900">What students see</h3>
+                  <PracticePlan event={fromDoc(record.id, doc, locations)} />
+                </section>
+              ) : null}
+            </div>
+          ) : null}
           {tab === "details" ? <DetailsForm doc={doc} update={ed.update} /> : null}
           {tab === "notes" ? <NotesForm doc={doc} update={ed.update} /> : null}
           {tab === "view" ? (
@@ -352,7 +370,9 @@ export function EventEditor({ initial, mode, onClose, onChange, onDeleted, onCre
       </div>
 
       {/* Dialogs */}
-      {dialog === "publish" ? <PublishDialog open onClose={() => setDialog(null)} warnings={warnings.map((w) => w.message)} changed={publication === "changed"} busy={busy} onConfirm={publish} /> : null}
+      {dialog === "publish" ? (
+        <PublishDialog open onClose={() => setDialog(null)} unnamed={doc.blocks.filter((b) => !isBlank(b) && !b.title.trim()).length} empty={isPlan && doc.status !== "canceled" && doc.blocks.every(isBlank)} changed={publication === "changed"} busy={busy} onConfirm={publish} />
+      ) : null}
       <ConfirmDialog
         open={dialog === "unpublish"}
         title="Unpublish this event?"
@@ -493,9 +513,8 @@ export function SaveIndicator({ status, lastSavedAt, onRetry }: { status: SaveSt
   );
 }
 
-function PublishDialog({ open, onClose, onConfirm, warnings, changed, busy }: { open: boolean; onClose: () => void; onConfirm: (note: string) => void; warnings: string[]; changed: boolean; busy: boolean }) {
+function PublishDialog({ open, onClose, onConfirm, unnamed, empty, changed, busy }: { open: boolean; onClose: () => void; onConfirm: (note: string) => void; unnamed: number; empty: boolean; changed: boolean; busy: boolean }) {
   const [note, setNote] = useState("");
-  const [ack, setAck] = useState(false);
   return (
     <Modal
       open={open}
@@ -504,7 +523,7 @@ function PublishDialog({ open, onClose, onConfirm, warnings, changed, busy }: { 
       footer={
         <>
           <Button onClick={onClose}>Not yet</Button>
-          <Button variant="publish" disabled={busy || (warnings.length > 0 && !ack)} onClick={() => onConfirm(note)}>
+          <Button variant="publish" disabled={busy} onClick={() => onConfirm(note)}>
             {busy ? "Publishing…" : "Publish"}
           </Button>
         </>
@@ -512,23 +531,12 @@ function PublishDialog({ open, onClose, onConfirm, warnings, changed, busy }: { 
     >
       <div className="space-y-3 text-sm">
         <p>Students will see this immediately at the team link. Private notes are never published.</p>
+        {empty ? <Notice tone="info">This practice has no exercises yet. Students will see the date, time and place.</Notice> : null}
+        {unnamed ? <Notice tone="warn">{unnamed === 1 ? "One exercise has no name, so students won’t see it." : `${unnamed} exercises have no name, so students won’t see them.`}</Notice> : null}
         <label className="block">
           <span className="mb-0.5 block text-xs font-semibold text-slate-700">Change note (optional, shown on the public site)</span>
           <input className={inputClass} maxLength={280} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Thursday moved to the Gold Gym" />
         </label>
-        {warnings.length ? (
-          <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2">
-            <p className="font-semibold text-amber-900">Timing warnings ({warnings.length})</p>
-            <ul className="ml-4 list-disc text-amber-950">
-              {warnings.slice(0, 6).map((w, i) => (
-                <li key={i}>{w}</li>
-              ))}
-            </ul>
-            <div className="mt-2">
-              <CheckboxField label="Publish anyway — these are intentional" checked={ack} onChange={setAck} />
-            </div>
-          </div>
-        ) : null}
       </div>
     </Modal>
   );
@@ -628,14 +636,13 @@ function CancelDialog({ open, doc, published, busy, onClose, onConfirm }: { open
 function DuplicateDialog({ open, eventId, date, onClose, onDone, beforeCopy }: { open: boolean; eventId: string; date: string; onClose: () => void; onDone: (ids: string[]) => void; beforeCopy: () => Promise<unknown> }) {
   const toast = useToast();
   const [dates, setDates] = useState<string[]>([addDays(date, 7)]);
-  const [copyCoaches, setCopyCoaches] = useState(true);
   const [copyNotes, setCopyNotes] = useState(false);
   const [busy, setBusy] = useState(false);
   async function submit() {
     setBusy(true);
     try {
       await beforeCopy();
-      const r = await api<{ ids: string[] }>(`/api/events/${eventId}/duplicate`, { body: { dates: dates.filter(isISODate), copyCoaches, copyNotes } });
+      const r = await api<{ ids: string[] }>(`/api/events/${eventId}/duplicate`, { body: { dates: dates.filter(isISODate), copyCoaches: true, copyNotes } });
       onDone(r.ids);
     } catch (e) {
       toast({ message: e instanceof ApiError ? e.message : "Could not duplicate.", tone: "error" });
@@ -678,7 +685,6 @@ function DuplicateDialog({ open, eventId, date, onClose, onDone, beforeCopy }: {
             + Next day
           </Button>
         </div>
-        <CheckboxField label="Copy coach and station assignments" checked={copyCoaches} onChange={setCopyCoaches} />
         <CheckboxField label="Copy private coaching notes" hint="Off by default so private notes are never copied by accident." checked={copyNotes} onChange={setCopyNotes} />
       </div>
     </Modal>
@@ -687,17 +693,16 @@ function DuplicateDialog({ open, eventId, date, onClose, onDone, beforeCopy }: {
 
 function TemplateDialog({ open, eventId, doc, onClose, beforeSave }: { open: boolean; eventId: string; doc: EventDoc; onClose: () => void; beforeSave: () => Promise<unknown> }) {
   const toast = useToast();
-  const [name, setName] = useState(doc.theme || doc.title || "Practice template");
+  const [name, setName] = useState(doc.title.trim() || doc.theme.trim() || "Practice template");
   const [description, setDescription] = useState("");
   const [includeNotes, setIncludeNotes] = useState(false);
-  const [includeCoaches, setIncludeCoaches] = useState(false);
   const [trackOnly, setTrackOnly] = useState(false);
   const [busy, setBusy] = useState(false);
   async function submit() {
     setBusy(true);
     try {
       await beforeSave();
-      await api(`/api/events/${eventId}/template`, { body: { name, description, includeNotes, includeCoaches, trackOnly } });
+      await api(`/api/events/${eventId}/template`, { body: { name, description, includeNotes, trackOnly } });
       toast({ message: `Saved template “${name}”.`, tone: "success" });
       onClose();
     } catch (e) {
@@ -729,7 +734,6 @@ function TemplateDialog({ open, eventId, doc, onClose, beforeSave }: { open: boo
           <span className="mb-0.5 block text-xs font-semibold text-slate-700">Description</span>
           <textarea className={inputClass} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
         </label>
-        <CheckboxField label="Include coach assignments" checked={includeCoaches} onChange={setIncludeCoaches} />
         <CheckboxField label="Only for this track" hint="Off: a shared template every track can use." checked={trackOnly} onChange={setTrackOnly} />
         <CheckboxField label="Include private notes" hint="Off by default." checked={includeNotes} onChange={setIncludeNotes} />
       </div>
@@ -742,12 +746,11 @@ const CONFLICT_FIELDS: Array<[keyof EventDoc, string]> = [
   ["date", "Date"],
   ["startTime", "Start time"],
   ["endTime", "End time"],
-  ["theme", "Theme"],
-  ["intensity", "Intensity"],
+  ["theme", "Focus"],
   ["locationId", "Location"],
   ["announcement", "Announcement"],
   ["objectives", "Objectives"],
-  ["blocks", "Practice plan"],
+  ["blocks", "Exercises"],
   ["meet", "Meet details"],
   ["privateNotes", "Private notes"],
   ["completedNotes", "Completed notes"],

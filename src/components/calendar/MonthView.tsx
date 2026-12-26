@@ -4,9 +4,7 @@ import { useState, type ComponentType, type ReactNode } from "react";
 import { cx } from "@/components/ui";
 import { dayNumber, formatDateLong, formatWeekdayShort, isSameMonth, monthGrid } from "@/lib/dates";
 import type { ViewEvent } from "@/lib/view";
-import { WEAPON_LABEL, type WeaponFilter } from "@/lib/weapons";
 import { displayTitle } from "@/lib/practice";
-import { EventCardBody } from "./EventCard";
 import { isBreakPhase, phaseClass, phaseOn, type PhaseLite } from "./phases";
 
 export interface MonthViewProps {
@@ -15,7 +13,6 @@ export interface MonthViewProps {
   today: string;
   events: ViewEvent[];
   phases: PhaseLite[];
-  weapon: WeaponFilter;
   /** Renders a clickable/draggable card for an event (desktop grid and phone list). */
   renderCard: (event: ViewEvent, opts: { dense: boolean }) => ReactNode;
   /** Wraps a desktop day cell (e.g. a drop target). Must be a stable (module-level) component. */
@@ -36,7 +33,7 @@ function PlainDay({ children, className }: DayCellProps) {
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-export function MonthView({ year, month, today, events, phases, weapon, renderCard, DayCell, dayActions }: MonthViewProps) {
+export function MonthView({ year, month, today, events, phases, renderCard, DayCell, dayActions }: MonthViewProps) {
   const weeks = monthGrid(year, month);
   const byDate = new Map<string, ViewEvent[]>();
   for (const e of events) byDate.set(e.date, [...(byDate.get(e.date) ?? []), e]);
@@ -162,7 +159,6 @@ export function MonthView({ year, month, today, events, phases, weapon, renderCa
         <section className="mt-3" aria-live="polite">
           <h3 className="mb-2 text-sm font-semibold text-slate-800">
             {formatWeekdayShort(selected)}, {formatDateLong(selected).split(", ").slice(1).join(", ")}
-            {weapon !== "all" ? <span className="ml-2 text-xs font-normal text-slate-500">showing {WEAPON_LABEL[weapon]}</span> : null}
           </h3>
           {(byDate.get(selected) ?? []).length === 0 ? (
             <p className="rounded-md border border-dashed border-slate-300 bg-white px-3 py-3 text-sm text-slate-600">Nothing scheduled.</p>
@@ -179,5 +175,3 @@ export function MonthView({ year, month, today, events, phases, weapon, renderCa
     </div>
   );
 }
-
-export { EventCardBody };

@@ -18,8 +18,8 @@ test("an accidental change can be recovered from revision history", async ({ bro
   const created = page.getByRole("listitem").filter({ hasText: "Created" });
   await created.getByRole("button", { name: "Restore" }).click();
   await expect(page.getByText(/Version restored/)).toBeVisible();
-  await page.getByRole("tab", { name: "Details" }).click();
-  await expect(page.getByLabel("Theme")).toHaveValue("Good plan");
+  await page.getByRole("tab", { name: "Exercises" }).click();
+  await expect(page.getByLabel("Focus")).toHaveValue("Good plan");
   const now = await apiCall<{ event: { blocks: unknown[] } }>(page, `/api/events/${ev.id}`);
   expect(now.data.event.blocks).toHaveLength(11);
   await ctx.close();

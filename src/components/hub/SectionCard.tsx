@@ -5,18 +5,18 @@ import { LinkButtons } from "./bits";
 import { VideoCard } from "./VideoCard";
 
 /** Drawings, text, videos and links of a section. */
-export function SectionContent({ section, headingLevel = 3 }: { section: PublicSection; headingLevel?: 2 | 3 | 4 }) {
+export function SectionContent({ section, headingLevel = 3, columns }: { section: Omit<PublicSection, "exercises">; headingLevel?: 2 | 3 | 4; columns?: boolean }) {
   const glossary = section.diagrams.includes("glossary") && parseGlossary(section.body).length > 0;
   return (
     <>
       {section.diagrams.map((d) => (
         <Diagram key={d} name={d} text={section.body} />
       ))}
-      {glossary ? null : <HubProse text={section.body} headingLevel={headingLevel} />}
+      {glossary ? null : <HubProse text={section.body} headingLevel={headingLevel} columns={columns} />}
       {section.videos.length ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          {section.videos.map((v) => (
-            <VideoCard key={v.id} id={v.id} title={v.title} />
+          {section.videos.map((v, i) => (
+            <VideoCard key={`${v.id}-${i}`} id={v.id} title={v.title} />
           ))}
         </div>
       ) : null}

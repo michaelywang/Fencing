@@ -70,6 +70,15 @@ export function startOfWeek(date: ISODate, weekStartsOn = 1): ISODate {
   return addDays(date, -delta);
 }
 
+/** Mondays of a season from the first to the last week that has something on it. Without dates: the whole season. */
+export function seasonWeeks(season: { startDate: ISODate; endDate: ISODate }, dates: readonly ISODate[]): ISODate[] {
+  const inside = dates.filter((d) => d >= season.startDate && d <= season.endDate).sort();
+  const last = inside.at(-1) ?? season.endDate;
+  const weeks: ISODate[] = [];
+  for (let w = startOfWeek(inside[0] ?? season.startDate); w <= last; w = addDays(w, 7)) weeks.push(w);
+  return weeks;
+}
+
 export function weekDates(weekStart: ISODate): ISODate[] {
   return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 }
@@ -242,23 +251,6 @@ export function formatClockRange(start: ClockTime | null | undefined, end: Clock
   if (!start) return "All day";
   if (!end) return formatClock(start);
   return `${formatClock(start)} – ${formatClock(end)}`;
-}
-
-/** Elapsed minutes → "1:05" (h:mm) */
-export function formatElapsed(minutes: number): string {
-  const sign = minutes < 0 ? "-" : "";
-  const abs = Math.abs(Math.round(minutes));
-  return `${sign}${Math.floor(abs / 60)}:${String(abs % 60).padStart(2, "0")}`;
-}
-
-/** 150 → "2 h 30 min", 45 → "45 min" */
-export function formatDuration(minutes: number): string {
-  const abs = Math.abs(Math.round(minutes));
-  const h = Math.floor(abs / 60);
-  const m = abs % 60;
-  if (h === 0) return `${m} min`;
-  if (m === 0) return `${h} h`;
-  return `${h} h ${m} min`;
 }
 
 const longDateFmt = new Intl.DateTimeFormat("en-US", {

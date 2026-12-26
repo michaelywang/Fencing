@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createDrill, getDrill, listDrills, updateDrill, setDrillDeleted, createTemplateFromEvent, applyTemplate, drillFacets } from "@/server/services/library";
+import { createDrill, getDrill, listDrills, updateDrill, setDrillDeleted, createTemplateFromEvent, applyTemplate } from "@/server/services/library";
 import { createEvent as createEventSvc, getEvent, saveEvent } from "@/server/services/events";
 import type { SessionUser } from "@/server/auth/sessions";
 import { blockFromDrill, drillInputFromBlock } from "@/lib/drills";
@@ -72,24 +72,15 @@ describe("drill library snapshots", () => {
     expect(JSON.stringify(withNotes.details)).not.toContain(SECRET);
   });
 
-  it("searches and filters the library", async () => {
+  it("lists exercises by name, and deleted ones only in Trash", async () => {
     const coach = await makeUser();
-    await createDrill(coach, drillInput);
-    await createDrill(coach, { ...drillInput, title: "Point control ladder", weapons: ["epee"], skills: ["point control"], level: "experienced", durationMin: 30, tags: ["accuracy"], equipment: ["targets"] });
-    await createDrill(coach, { ...drillInput, title: "Footwork mirror", weapons: [], skills: ["footwork"], level: "all", durationMin: 10, tags: ["warm-up"], equipment: [] });
-    expect((await listDrills({ q: "ladder" })).map((d) => d.title)).toEqual(["Point control ladder"]);
-    expect((await listDrills({ weapon: "epee" })).map((d) => d.title)).toEqual(["Footwork mirror", "Point control ladder"]);
-    expect((await listDrills({ level: "beginner" })).map((d) => d.title)).toEqual(["Footwork mirror", "Parry 4 – riposte"]);
-    expect((await listDrills({ maxDuration: 15 })).map((d) => d.title)).toEqual(["Footwork mirror"]);
-    expect((await listDrills({ equipment: "targets" })).map((d) => d.title)).toEqual(["Point control ladder"]);
-    expect((await listDrills({ tag: "defense" })).map((d) => d.title)).toEqual(["Parry 4 – riposte"]);
-    expect((await listDrills({ skill: "footwork" })).map((d) => d.title)).toEqual(["Footwork mirror"]);
-    const facets = await drillFacets();
-    expect(facets.skills).toContain("point control");
-    const [first] = await listDrills({ q: "mirror" });
-    await setDrillDeleted(coach, first.id, true);
-    expect(await listDrills({ q: "mirror" })).toEqual([]);
-    expect((await listDrills({ deleted: true })).map((d) => d.title)).toEqual(["Footwork mirror"]);
+    const parry = await createDrill(coach, drillInput);
+    await createDrill(coach, { ...drillInput, title: "Footwork mirror" });
+    await setDrillDeleted(coach, parry.id, true);
+    expect((await listDrills()).map((d) => d.title)).toEqual(["Footwork mirror"]);
+    expect((await listDrills({ deleted: true })).map((d) => d.title)).toEqual(["Parry 4 – riposte"]);
+    await setDrillDeleted(coach, parry.id, false);
+    expect((await listDrills()).map((d) => d.title)).toEqual(["Footwork mirror", "Parry 4 – riposte"]);
   });
 });
 

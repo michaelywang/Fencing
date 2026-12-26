@@ -1,13 +1,11 @@
-import { cookies } from "next/headers";
-import { WeaponPreferencePicker } from "@/components/plan/WeaponFilter";
 import { EmptyLine, FilterPills, PageTitle } from "@/components/hub/bits";
 import { ScheduleRow, joinHolidays } from "@/components/hub/ScheduleRow";
 import { ScheduleTabs } from "@/components/hub/ScheduleTabs";
 import { PLAN_KINDS } from "@/lib/constants";
 import { addDays, formatWeekRange, startOfWeek, todayInTimeZone } from "@/lib/dates";
 import { isCompetition } from "@/lib/meets";
-import { fromPublic, type ViewEvent } from "@/lib/view";
-import { WEAPON_PREF_COOKIE, parseWeaponFilter } from "@/lib/weapons";
+import { asCard, fromPublic, type ViewEvent } from "@/lib/view";
+import { getCurriculum } from "@/server/services/curriculum";
 import { getPublicEvents, getPublicMeta, publicSnapshot } from "@/server/services/public";
 import { getPublicResults } from "@/server/services/publicHub";
 
@@ -32,9 +30,9 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
     const meta = await getPublicMeta(db);
     const today = todayInTimeZone(meta.timezone);
     const events = past ? await getPublicEvents(addDays(today, -365), addDays(today, -1), db) : await getPublicEvents(today, addDays(today, 365), db);
-    return { today, events: events.map(fromPublic), results: new Map((await getPublicResults(db)).map((r) => [r.id, r.results])) };
+    const curriculum = await getCurriculum(db);
+    return { today, events: events.map((e) => asCard(fromPublic(e), curriculum)), results: new Map((await getPublicResults(db)).map((r) => [r.id, r.results])) };
   });
-  const weapon = parseWeaponFilter((await cookies()).get(WEAPON_PREF_COOKIE)?.value);
 
   const list = events.filter((e) => matches(e, show, team));
   const weeks = new Map<string, ViewEvent[]>();
@@ -59,7 +57,6 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         <FilterPills label="Show" options={(Object.keys(SHOW) as Show[]).map((k) => ({ label: SHOW[k], href: href({ show: k }), active: k === show }))} />
         <FilterPills label="Team" options={(Object.keys(TEAM) as TeamFilter[]).map((k) => ({ label: TEAM[k], href: href({ team: k }), active: k === team }))} />
       </div>
-      {show === "all" || show === "practices" ? <WeaponPreferencePicker initial={weapon} /> : null}
       {order.length === 0 ? <EmptyLine>{past ? "No past events match these filters." : "Nothing coming up matches these filters."}</EmptyLine> : null}
       {order.map((w) => {
         const rows = joinHolidays(weeks.get(w)!, (d) => addDays(d, 1));
@@ -71,7 +68,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             <ol className="space-y-2">
               {(past ? [...rows].reverse() : rows).map(({ event, until }) => (
                 <li key={event.id}>
-                  <ScheduleRow event={event} today={today} weapon={weapon} results={results.get(event.id)} until={until} />
+                  <ScheduleRow event={event} today={today} results={results.get(event.id)} until={until} />
                 </li>
               ))}
             </ol>

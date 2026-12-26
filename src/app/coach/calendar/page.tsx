@@ -8,7 +8,7 @@ import { getSettings, listLocations } from "@/server/services/settings";
 import { monthGrid, monthOf, parseMonthKey, todayInTimeZone } from "@/lib/dates";
 import { toCard } from "@/lib/view";
 import { getCurriculum } from "@/server/services/curriculum";
-import { computeTallies } from "@/lib/curriculum";
+import { rollUp } from "@/lib/exercises";
 import { monthKey } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
@@ -25,11 +25,10 @@ export default async function CoachCalendarPage({ searchParams }: { searchParams
   const from = grid[0][0];
   const to = grid[grid.length - 1][6];
   const [records, phases, locations, curriculum] = await Promise.all([listEvents({ trackId: ws.track.id, from, to }), listTrackPhasesInRange(ws.track.id, from, to), listLocations({ includeArchived: true }), getCurriculum()]);
-  const key = monthKey(year, month);
-  const tallies = computeTallies(records.filter((r) => r.date.startsWith(key)), curriculum, todayInTimeZone(settings.timezone));
+  const roll = rollUp(records.filter((r) => r.date.startsWith(monthKey(year, month))), curriculum);
   return (
     <Suspense>
-      <CoachCalendar key={`${ws.track.id}-${year}-${month}`} year={year} month={month} initialEvents={records.map((r) => toCard(r, locations))} phases={phases} tallies={tallies} />
+      <CoachCalendar key={`${ws.track.id}-${year}-${month}`} year={year} month={month} initialEvents={records.map((r) => toCard(r, locations, curriculum))} phases={phases} roll={roll} />
     </Suspense>
   );
 }

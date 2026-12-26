@@ -1,13 +1,11 @@
 import { Badge, cx } from "./ui";
 import {
   EVENT_KIND_LABEL,
-  INTENSITY_LABEL,
   PUBLICATION_LABEL,
   type EventKind,
-  type Intensity,
   type PublicationState,
 } from "@/lib/constants";
-import { LANE_CLASSES, LANE_LABEL, WEAPON_ABBR, WEAPON_LABEL, type Lane, type Weapon } from "@/lib/weapons";
+import { LANE_CLASSES, WEAPON_ABBR, WEAPON_LABEL, type Weapon } from "@/lib/weapons";
 
 /** Event type: icon-ish glyph + written label. Color is supportive only. */
 const KIND_STYLE: Record<EventKind, { cls: string; glyph: string; short: string }> = {
@@ -35,22 +33,6 @@ export function EventTypeBadge({ kind, compact }: { kind: EventKind; compact?: b
       <span aria-hidden>{s.glyph}</span>
       {compact ? s.short : EVENT_KIND_LABEL[kind]}
     </Badge>
-  );
-}
-
-export function IntensityBadge({ level, compact }: { level: number | null | undefined; compact?: boolean }) {
-  if (!level || level < 1 || level > 5) return null;
-  const label = INTENSITY_LABEL[level as Intensity];
-  return (
-    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700" title={`Intensity ${level} of 5: ${label}`}>
-      <span className="inline-flex items-end gap-[2px]" aria-hidden>
-        {[1, 2, 3, 4, 5].map((i) => (
-          <span key={i} className={cx("w-[3px] rounded-sm", i <= level ? "bg-slate-700" : "bg-slate-300")} style={{ height: 4 + i * 2 }} />
-        ))}
-      </span>
-      <span className="sr-only">Intensity {level} of 5: </span>
-      {compact ? label.slice(0, 4) : label}
-    </span>
   );
 }
 
@@ -99,16 +81,11 @@ export function WeaponTag({ weapon, abbr, className }: { weapon: Weapon; abbr?: 
   const c = LANE_CLASSES[weapon];
   return (
     <span
-      className={cx("inline-flex shrink-0 items-center justify-center rounded px-1 text-[10px] font-bold leading-4", c.solid, abbr && "min-w-4", className)}
+      className={cx("keep-color inline-flex shrink-0 items-center justify-center rounded px-1 text-[10px] font-bold leading-4", c.solid, abbr && "min-w-4", className)}
       aria-label={abbr ? WEAPON_LABEL[weapon] : undefined}
       title={WEAPON_LABEL[weapon]}
     >
       {abbr ? WEAPON_ABBR[weapon] : WEAPON_LABEL[weapon]}
     </span>
   );
-}
-
-export function LaneTag({ lane, className }: { lane: Lane; className?: string }) {
-  const c = LANE_CLASSES[lane];
-  return <span className={cx("inline-flex items-center rounded px-1.5 text-[11px] font-bold leading-5", c.solid, className)}>{LANE_LABEL[lane]}</span>;
 }

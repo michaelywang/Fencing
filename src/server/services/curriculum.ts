@@ -2,16 +2,14 @@ import "server-only";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type DbOrTx, type Tx } from "@/server/db";
-import { curriculumCategories, curriculumThemes, events, tracks } from "@/server/db/schema";
-import { AppError, badRequest, notFound } from "@/server/errors";
+import { curriculumCategories, curriculumThemes } from "@/server/db/schema";
+import { notFound } from "@/server/errors";
 import type { SessionUser } from "@/server/auth/sessions";
 import { line, rich } from "@/lib/schemas";
-import { THEME_WEAPONS, indexCurriculum, slugify, suggestTheme, type Curriculum, type ThemeWeapon } from "@/lib/curriculum";
+import { findTheme, nextThemeColor, slugify, type Curriculum, type ThemeWeapon } from "@/lib/curriculum";
 import type { ImportTheme } from "@/lib/importFormat";
 import type { Weapon } from "@/lib/weapons";
 import { audit } from "@/server/audit";
-import { rowToDoc, saveEventTx } from "./events";
-import { lockTrack } from "./scope";
 import { isUuid } from "./ids";
 
 /** All themes with their categories (archived ones included so old drills still show their labels). */
@@ -36,21 +34,22 @@ export async function getCurriculum(db: DbOrTx = getDb()): Promise<Curriculum> {
 }
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Pick a color like #1f4f99").transform((s) => s.toLowerCase());
-const themeInput = z.object({
+const themeFields = {
   weapon: z.enum(["all", "foil", "epee", "saber"]),
   name: line(120).refine((s) => s.trim().length > 0, "Give the theme a name"),
-  description: rich(2000).default(""),
-  color: color.default("#475569"),
-  key: line(60).optional(),
-});
-const themePatch = themeInput.partial().extend({ sortOrder: z.number().int().min(0).max(1000).optional(), archived: z.boolean().optional() });
-const categoryInput = z.object({
-  themeId: z.uuid(),
-  name: line(120).refine((s) => s.trim().length > 0, "Give the category a name"),
-  description: rich(1000).default(""),
-  key: line(60).optional(),
-});
-const categoryPatch = categoryInput.omit({ themeId: true }).partial().extend({ sortOrder: z.number().int().min(0).max(1000).optional(), archived: z.boolean().optional() });
+  description: rich(2000),
+  color,
+};
+const categoryFields = {
+  name: line(120).refine((s) => s.trim().length > 0, "Give the subcategory a name"),
+  description: rich(1000),
+};
+const position = { sortOrder: z.number().int().min(0).max(1000), archived: z.boolean() };
+const themeInput = z.object({ ...themeFields, description: themeFields.description.default(""), color: color.default("#475569"), key: line(60).optional() });
+const categoryInput = z.object({ ...categoryFields, description: categoryFields.description.default(""), themeId: z.uuid(), key: line(60).optional() });
+// Changes come without defaults: a field that isn't sent keeps its value.
+const themePatch = z.object({ ...themeFields, ...position }).partial();
+const categoryPatch = z.object({ ...categoryFields, ...position }).partial();
 
 async function uniqueThemeKey(db: DbOrTx, weapon: string, base: string, exceptId?: string) {
   const rows = await db.select({ id: curriculumThemes.id, key: curriculumThemes.key }).from(curriculumThemes).where(and(eq(curriculumThemes.weapon, weapon as ThemeWeapon), isNull(curriculumThemes.archivedAt)));
@@ -116,11 +115,11 @@ export async function createCategory(actor: SessionUser, input: unknown) {
 }
 
 export async function updateCategory(actor: SessionUser, id: string, input: unknown) {
-  if (!isUuid(id)) throw notFound("Category not found.");
+  if (!isUuid(id)) throw notFound("Subcategory not found.");
   const d = categoryPatch.parse(input);
   const db = getDb();
   const [cur] = await db.select().from(curriculumCategories).where(eq(curriculumCategories.id, id)).limit(1);
-  if (!cur) throw notFound("Category not found.");
+  if (!cur) throw notFound("Subcategory not found.");
   const patch: Partial<typeof curriculumCategories.$inferInsert> = { updatedAt: sql`now()` as unknown as string };
   if (d.name !== undefined) patch.name = d.name.trim();
   if (d.description !== undefined) patch.description = d.description;
@@ -130,6 +129,19 @@ export async function updateCategory(actor: SessionUser, id: string, input: unkn
   const [row] = await db.update(curriculumCategories).set(patch).where(eq(curriculumCategories.id, id)).returning();
   await audit(db, actor.id, "curriculum.category.updated", { id, ...d });
   return row;
+}
+
+const orderInput = z.object({ kind: z.enum(["themes", "categories"]), ids: z.array(z.uuid()).min(1).max(200) });
+
+/** Puts themes, or the subcategories of one theme, in the given order. */
+export async function setCurriculumOrder(actor: SessionUser, input: unknown): Promise<Curriculum> {
+  const { kind, ids } = orderInput.parse(input);
+  const table = kind === "themes" ? curriculumThemes : curriculumCategories;
+  await getDb().transaction(async (tx) => {
+    for (const [i, id] of ids.entries()) await tx.update(table).set({ sortOrder: i, updatedAt: sql`now()` }).where(eq(table.id, id));
+    await audit(tx, actor.id, `curriculum.${kind}.reordered`, { ids });
+  });
+  return getCurriculum();
 }
 
 // ---------------------------------------------------------------------------
@@ -150,7 +162,7 @@ export async function upsertThemesFromImport(tx: Tx, list: ImportTheme[]): Promi
       const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${curriculumThemes.sortOrder}), 0)::int` }).from(curriculumThemes).where(eq(curriculumThemes.weapon, t.weapon));
       const [row] = await tx
         .insert(curriculumThemes)
-        .values({ weapon: t.weapon, key: await uniqueThemeKey(tx, t.weapon, key), name: t.name, description: t.description ?? "", color: (t.color ?? "#475569").toLowerCase(), sortOrder: max + 1 })
+        .values({ weapon: t.weapon, key: await uniqueThemeKey(tx, t.weapon, key), name: t.name, description: t.description ?? "", color: (t.color ?? nextThemeColor(await getCurriculum(tx))).toLowerCase(), sortOrder: max + 1 })
         .returning({ id: curriculumThemes.id });
       themeId = row.id;
       out.created++;
@@ -177,23 +189,20 @@ export async function upsertThemesFromImport(tx: Tx, list: ImportTheme[]): Promi
       if (!cat) {
         const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${curriculumCategories.sortOrder}), 0)::int` }).from(curriculumCategories).where(eq(curriculumCategories.themeId, themeId));
         await tx.insert(curriculumCategories).values({ themeId, key: await uniqueCategoryKey(tx, themeId, ckey), name: c.name, description: c.description ?? "", sortOrder: max + 1 });
-        out.lines.push(`New category: ${t.name} › ${c.name}`);
+        out.lines.push(`New subcategory: ${t.name} › ${c.name}`);
       } else if (c.name !== cat.name || (c.description !== undefined && c.description !== cat.description)) {
         await tx
           .update(curriculumCategories)
           .set({ name: c.name, description: c.description ?? cat.description, updatedAt: sql`now()` })
           .where(eq(curriculumCategories.id, cat.id));
-        out.lines.push(`Updated category: ${t.name} › ${c.name}`);
+        out.lines.push(`Updated subcategory: ${t.name} › ${c.name}`);
       }
     }
   }
   return out;
 }
 
-/**
- * Resolves an import reference ("Theme / Category", a key, or {theme, category})
- * among the themes usable by a block in these lanes.
- */
+/** Resolves an import reference ("Theme / Category", a key, or {theme, category}). */
 export function resolveCurriculumRef(
   curriculum: Curriculum,
   lanes: readonly Weapon[] | "shared",
@@ -201,104 +210,6 @@ export function resolveCurriculumRef(
 ): { themeId: string; categoryId: string | null } | null {
   if (!ref) return null;
   const [themeRef, catRef] = typeof ref === "string" ? ref.split(/\s*[/›>]\s*/, 2) : [ref.theme, ref.category];
-  if (!themeRef) return null;
-  const idx = indexCurriculum(curriculum);
-  const candidates = idx.themesFor(lanes);
-  const n = themeRef.trim().toLowerCase();
-  const theme = candidates.find((t) => t.key === n || t.name.toLowerCase() === n) ?? candidates.find((t) => t.key === slugify(themeRef));
-  if (!theme) return null;
-  let categoryId: string | null = null;
-  if (catRef) {
-    const c = catRef.trim().toLowerCase();
-    const cat = theme.categories.find((x) => !x.archived && (x.key === c || x.name.toLowerCase() === c || x.key === slugify(catRef)));
-    categoryId = cat?.id ?? null;
-  }
-  return { themeId: theme.id, categoryId };
+  const found = themeRef ? findTheme(curriculum, themeRef, catRef, lanes === "shared" ? undefined : lanes) : null;
+  return found ? { themeId: found.theme.id, categoryId: found.category?.id ?? null } : null;
 }
-
-// ---------------------------------------------------------------------------
-// Auto-map: suggest themes for a track's unmapped drills (preview, then apply)
-// ---------------------------------------------------------------------------
-export interface AutoMapPreview {
-  rows: number;
-  blocks: number;
-  byTheme: Array<{ themeId: string; categoryId: string | null; count: number; examples: string[] }>;
-  unmatched: number;
-}
-
-async function suggestionsFor(db: DbOrTx, trackId: string, opts: { from?: string | null }) {
-  const curriculum = await getCurriculum(db);
-  const rows = await db
-    .select()
-    .from(events)
-    .where(and(eq(events.trackId, trackId), isNull(events.deletedAt), opts.from ? sql`${events.date} >= ${opts.from}` : undefined));
-  const plans: Array<{ rowId: string; version: number; changes: Map<string, { themeId: string; categoryId: string | null }>; titles: Map<string, string> }> = [];
-  let unmatched = 0;
-  for (const r of rows) {
-    if (r.kind !== "practice" && r.kind !== "recovery") continue;
-    const doc = rowToDoc(r);
-    const changes = new Map<string, { themeId: string; categoryId: string | null }>();
-    const titles = new Map<string, string>();
-    for (const b of doc.blocks) {
-      if (b.themeId) continue;
-      const s = suggestTheme(b, curriculum);
-      if (!s) {
-        if (!["break", "equipment", "closing"].includes(b.category)) unmatched++;
-        continue;
-      }
-      changes.set(b.id, s);
-      titles.set(b.id, b.title);
-    }
-    if (changes.size) plans.push({ rowId: r.id, version: r.version, changes, titles });
-  }
-  return { plans, unmatched, curriculum };
-}
-
-export async function previewAutoMap(trackId: string, opts: { from?: string | null } = {}): Promise<AutoMapPreview> {
-  if (!isUuid(trackId)) throw badRequest("Choose a planning track.");
-  const { plans, unmatched } = await suggestionsFor(getDb(), trackId, opts);
-  const groups = new Map<string, { themeId: string; categoryId: string | null; count: number; examples: string[] }>();
-  let blocks = 0;
-  for (const p of plans) {
-    for (const [id, s] of p.changes) {
-      blocks++;
-      const k = `${s.themeId}|${s.categoryId ?? ""}`;
-      const g = groups.get(k) ?? { ...s, count: 0, examples: [] };
-      g.count++;
-      if (g.examples.length < 3) g.examples.push(p.titles.get(id) ?? "");
-      groups.set(k, g);
-    }
-  }
-  return { rows: plans.length, blocks, byTheme: [...groups.values()].sort((a, b) => b.count - a.count), unmatched };
-}
-
-/** Applies the suggestions to the track's working copies (drafts; publish as usual). */
-export async function applyAutoMap(actor: SessionUser, trackId: string, opts: { from?: string | null } = {}) {
-  if (!isUuid(trackId)) throw badRequest("Choose a planning track.");
-  return getDb().transaction(async (tx) => {
-    await lockTrack(tx, trackId);
-    const { plans } = await suggestionsFor(tx, trackId, opts);
-    let blocks = 0;
-    for (const p of plans) {
-      const [row] = await tx.select().from(events).where(eq(events.id, p.rowId)).limit(1);
-      if (!row || row.deletedAt) continue;
-      const doc = rowToDoc(row);
-      const next = {
-        ...doc,
-        blocks: doc.blocks.map((b) => {
-          const s = p.changes.get(b.id);
-          if (!s || b.themeId) return b;
-          blocks++;
-          return { ...b, themeId: s.themeId, categoryId: s.categoryId };
-        }),
-      };
-      await saveEventTx(tx, actor, row.id, null, next, { action: "edit", summary: "Mapped drills to curriculum themes (auto)" });
-    }
-    const [t] = await tx.select({ name: tracks.name }).from(tracks).where(eq(tracks.id, trackId)).limit(1);
-    await audit(tx, actor.id, "curriculum.automap", { trackId, rows: plans.length, blocks });
-    if (!t) throw new AppError(404, "not_found", "Track not found.");
-    return { rows: plans.length, blocks };
-  });
-}
-
-export { THEME_WEAPONS };

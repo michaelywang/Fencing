@@ -224,7 +224,7 @@ function TeamSettings({ timezoneHint }: { timezoneHint: string }) {
         <TextField label="Team name" value={s.teamName} onChange={(v) => setS({ ...s, teamName: v })} />
         <TextField label="Short name" value={s.shortName} onChange={(v) => setS({ ...s, shortName: v })} />
         <TextField label="Time zone" hint={`(IANA, currently ${timezoneHint})`} value={s.timezone} onChange={(v) => setS({ ...s, timezone: v })} />
-        <NumberField label="Default practice minutes" value={s.defaultPracticeMinutes} min={15} max={600} onChange={(v) => setS({ ...s, defaultPracticeMinutes: v ?? 150 })} />
+        <NumberField label="Practice length in minutes" value={s.defaultPracticeMinutes} min={15} max={600} onChange={(v) => setS({ ...s, defaultPracticeMinutes: v ?? 150 })} />
         <TimeField label="Default practice start" value={s.defaultPracticeStart} allowEmpty={false} onChange={(v) => v && setS({ ...s, defaultPracticeStart: v })} />
         <div />
         <SelectField label="Default practice location" value={s.defaultPracticeLocationId ?? ""} onChange={(v) => setS({ ...s, defaultPracticeLocationId: v || null })} options={locOptions} />
@@ -312,7 +312,7 @@ function DataSection() {
   }, []);
   useEffect(load, [load]);
   async function demo(action: "load" | "remove") {
-    if (action === "remove" && !window.confirm("Remove ALL demo content (events, drills, templates, season)? Your real content is not touched. This cannot be undone.")) return;
+    if (action === "remove" && !window.confirm("Remove ALL demo content (events, exercises, templates, season)? Your real content is not touched. This cannot be undone.")) return;
     setBusy(true);
     try {
       await api("/api/admin/demo", { body: { action } });
@@ -339,7 +339,7 @@ function DataSection() {
         <p className="font-semibold">Demonstration content</p>
         {status ? (
           <p className="text-slate-600">
-            {total ? `${status.events} events, ${status.drills} drills, ${status.templates} templates, ${status.seasons} season(s) are labeled demo.` : "No demo content is loaded."}
+            {total ? `${status.events} events, ${status.drills} library exercises, ${status.templates} templates, ${status.seasons} season(s) are labeled demo.` : "No demo content is loaded."}
           </p>
         ) : null}
         <div className="mt-2 flex gap-2">

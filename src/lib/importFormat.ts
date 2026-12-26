@@ -2,8 +2,11 @@
  * "gl-fencing-plan" JSON format, version 1 — used for bulk import (e.g. from
  * an AI assistant that tidies up messy notes) and for exports.
  * Documented for humans in docs/IMPORT_FORMAT.md. Designed to be forgiving:
- * most fields are optional, block start times are optional (auto-sequenced),
- * and drills are referenced by a stable `key`.
+ * most fields are optional.
+ *
+ * A practice is written as `exercises` (theme, name, description, sets, reps).
+ * `blocks` is the older, timed way to write one. It is still accepted, and
+ * exports use it because it holds everything that is stored.
  */
 import { z } from "zod";
 import { BLOCK_CATEGORIES, CONFIRMATIONS, DRILL_LEVELS, EVENT_KINDS, EVENT_STATUSES, HOME_AWAY } from "./constants";
@@ -34,6 +37,8 @@ const variations = z
   .object({ beginner: rich(4000).optional(), experienced: rich(4000).optional(), easier: rich(4000).optional(), harder: rich(4000).optional() })
   .partial();
 
+const count = z.union([line(60), z.number()]).transform(String);
+
 const drillFields = {
   objective: rich(4000).optional(),
   setup: rich(4000).optional(),
@@ -44,13 +49,15 @@ const drillFields = {
   cues: z.array(line(200)).max(20).optional(),
   successCriteria: rich(4000).optional(),
   variations: variations.optional(),
-  sets: z.union([line(60), z.number()]).transform(String).optional(),
-  reps: z.union([line(60), z.number()]).transform(String).optional(),
+  sets: count.optional(),
+  reps: count.optional(),
+  /** Footnote under the reps: what one rep is. */
+  repsNote: line(300).optional(),
   work: line(60).optional(),
   rest: line(60).optional(),
   links: z.array(linkSchema).max(12).optional(),
-  /** One-line description shown at a glance. */
-  summary: line(300).optional(),
+  /** How to do it, in about a line. */
+  summary: line(600).optional(),
   /** ASCII drawing (keeps spaces and line breaks). */
   diagram: diagramText().optional(),
   /** File name of an image uploaded with the import (or an existing media id). */
@@ -97,6 +104,24 @@ export const importBlockSchema = z
   .refine((b) => b.drill || b.title, { message: "Each block needs a `title` or a `drill` key" });
 export type ImportBlock = z.output<typeof importBlockSchema>;
 
+/** One exercise: everything students see about it. */
+export const importExerciseSchema = z.object({
+  /** Theme name or key. A theme the site doesn't have yet is added. */
+  theme: line(120).optional(),
+  subcategory: line(120).optional(),
+  name: line(200).refine((s) => s.trim().length > 0, "Each exercise needs a name"),
+  description: line(600).optional(),
+  sets: count.optional(),
+  reps: count.optional(),
+  repsNote: line(300).optional(),
+  /** Left out = everyone. */
+  weapons: z.array(z.enum(WEAPONS)).max(3).optional(),
+  /** A YouTube (or other) link to show with the exercise. */
+  video: z.string().max(2000).optional(),
+  privateNotes: rich(8000).optional(),
+});
+export type ImportExercise = z.output<typeof importExerciseSchema>;
+
 const practiceFields = {
   title: line(200).optional(),
   theme: line(200).optional(),
@@ -111,6 +136,9 @@ const practiceFields = {
     .optional(),
   levelNotes: z.object({ beginner: rich(4000).optional(), experienced: rich(4000).optional() }).optional(),
   privateNotes: rich(20_000).optional(),
+  /** The practice, in order. */
+  exercises: z.array(importExerciseSchema).max(200).optional(),
+  /** The older, timed form. Ignored when `exercises` is given. */
   blocks: z.array(importBlockSchema).max(200).optional(),
 };
 

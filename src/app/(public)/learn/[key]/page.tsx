@@ -52,8 +52,8 @@ export default async function LearnTopicPage({ params }: Props) {
       )}
       {s.videos.length ? (
         <section aria-label="Videos" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {s.videos.map((v) => (
-            <VideoCard key={v.id} id={v.id} title={v.title} />
+          {s.videos.map((v, i) => (
+            <VideoCard key={`${v.id}-${i}`} id={v.id} title={v.title} />
           ))}
         </section>
       ) : null}

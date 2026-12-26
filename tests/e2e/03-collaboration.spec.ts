@@ -48,17 +48,14 @@ test("two coaches editing the same practice get a conflict, not a silent overwri
 
   await a.goto(`/coach/e/${ev.id}`);
   await b.goto(`/coach/e/${ev.id}`);
-  await a.getByRole("tab", { name: "Details" }).click();
-  await b.getByRole("tab", { name: "Details" }).click();
-
-  await a.getByLabel("Theme").fill("Theme from the head coach");
+  await a.getByLabel("Focus").fill("Theme from the head coach");
   await expect(a.getByText(/Saved/)).toBeVisible({ timeout: 15_000 });
 
-  await b.getByLabel("Theme").fill("Theme from the assistant");
+  await b.getByLabel("Focus").fill("Theme from the assistant");
   const conflict = b.getByRole("dialog", { name: "Someone else saved this event" });
   await expect(conflict).toBeVisible({ timeout: 15_000 });
   await expect(conflict).toContainText("Head Coach");
-  await expect(conflict).toContainText("Theme");
+  await expect(conflict).toContainText("Focus");
   // Nothing was overwritten yet.
   const before = await apiCall<{ event: { theme: string } }>(a, `/api/events/${ev.id}`);
   expect(before.data.event.theme).toBe("Theme from the head coach");

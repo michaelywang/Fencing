@@ -3,16 +3,15 @@ import {
   addDays,
   diffDays,
   formatClock,
-  formatElapsed,
   isISODate,
   monthGrid,
   nowTimeInTimeZone,
+  seasonWeeks,
   startOfWeek,
   todayInTimeZone,
   tzOffsetMinutes,
   zonedTimeToUtc,
   addMonths,
-  formatDuration,
 } from "@/lib/dates";
 
 const NY = "America/New_York";
@@ -27,6 +26,12 @@ describe("plain dates", () => {
     expect(addDays("2026-10-31", 2)).toBe("2026-11-02");
     expect(addDays("2027-03-13", 1)).toBe("2027-03-14");
     expect(diffDays("2026-11-01", "2026-11-08")).toBe(7);
+  });
+
+  it("lists a season's weeks from the first to the last date with something on it", () => {
+    const season = { startDate: "2026-11-02", endDate: "2026-12-06" };
+    expect(seasonWeeks(season, ["2026-11-20", "2026-11-11", "2027-02-01", "2026-08-01"])).toEqual(["2026-11-09", "2026-11-16"]);
+    expect(seasonWeeks(season, [])).toHaveLength(5);
   });
 
   it("computes Monday-based weeks and month grids", () => {
@@ -71,12 +76,9 @@ describe("time zones and daylight saving", () => {
 });
 
 describe("formatting", () => {
-  it("formats clock times, elapsed time and durations", () => {
+  it("formats clock times", () => {
     expect(formatClock("15:30")).toBe("3:30 PM");
     expect(formatClock("00:05")).toBe("12:05 AM");
     expect(formatClock("12:00", { compact: true })).toBe("12p");
-    expect(formatElapsed(65)).toBe("1:05");
-    expect(formatDuration(150)).toBe("2 h 30 min");
-    expect(formatDuration(45)).toBe("45 min");
   });
 });

@@ -1,8 +1,8 @@
-import { DrillLibrary } from "@/components/coach/DrillLibrary";
+import { ExerciseLibrary } from "@/components/coach/ExerciseLibrary";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Drill library" };
+export const metadata = { title: "Exercise library" };
 
-export default function DrillsPage() {
-  return <DrillLibrary />;
+export default function LibraryPage() {
+  return <ExerciseLibrary />;
 }

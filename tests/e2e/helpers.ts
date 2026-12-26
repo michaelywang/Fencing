@@ -33,7 +33,22 @@ export async function apiCall<T = unknown>(page: Page, path: string, init: { met
   );
 }
 
-/** A complete, correctly timed practice document (150 minutes for every weapon). */
+type Row = Record<string, unknown> & { title: string };
+
+/** A practice in sets and reps, as the editor saves it. Without a theme the starting themes decide by `category`. */
+export function exercisePractice(date: string, rows: Row[], overrides: Record<string, unknown> = {}) {
+  return {
+    kind: "practice",
+    date,
+    startTime: "15:30",
+    endTime: "18:00",
+    title: "E2E practice",
+    blocks: rows.map((r, i) => ({ id: `x${i + 1}`, scope: "shared", weapons: [], start: i, duration: 1, category: "other", ...r })),
+    ...overrides,
+  };
+}
+
+/** A complete practice in the older, timed format (150 minutes for every weapon). The site still reads these. */
 export function practiceDoc(date: string, overrides: Record<string, unknown> = {}) {
   const shared = (id: string, start: number, duration: number, title: string, category = "other") => ({ id, scope: "shared", weapons: [], start, duration, title, category });
   const w = (id: string, weapon: string, start: number, duration: number, title: string, category = "technical") => ({ id, scope: "weapon", weapons: [weapon], start, duration, title, category });

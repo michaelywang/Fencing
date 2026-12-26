@@ -7,9 +7,12 @@ import { RichText } from "@/components/RichText";
 import { cx } from "@/components/ui";
 import { addDays, formatDateLong, formatDateMedium, formatMonthDay, nowTimeInTimeZone, todayInTimeZone } from "@/lib/dates";
 import { scheduleChanges } from "@/lib/hub/news";
+import { CLASSROOM_KEY } from "@/lib/hub/pages";
 import { POST_FROM_LABEL, RESPONSE_LABEL, isOnHome, needsResponse } from "@/lib/hub/posts";
+import { toExercises } from "@/lib/exercises";
 import { displayTitle } from "@/lib/practice";
-import { fromPublic } from "@/lib/view";
+import { asCard, fromPublic } from "@/lib/view";
+import { getCurriculum } from "@/server/services/curriculum";
 import { getPublicEvents, getPublicMeta, publicSnapshot } from "@/server/services/public";
 import { getPublicPosts, getPublicResults, getPublicSections } from "@/server/services/publicHub";
 
@@ -19,16 +22,18 @@ const MAX_NEWS = 5;
 
 export default async function HomePage() {
   const now = new Date();
-  const { meta, today, events, posts, results, quickLinks, firstMeet } = await publicSnapshot(async (db) => {
+  const { meta, today, curriculum, events, posts, results, quickLinks, classroom, firstMeet } = await publicSnapshot(async (db) => {
     const meta = await getPublicMeta(db);
     const today = todayInTimeZone(meta.timezone, now);
     return {
       meta,
       today,
+      curriculum: await getCurriculum(db),
       events: (await getPublicEvents(today, addDays(today, 365), db)).map((e) => ({ ...fromPublic(e), publishedAt: e.publishedAt })),
       posts: (await getPublicPosts(meta.timezone, {}, db)).filter((p) => isOnHome(p, today)),
       results: (await getPublicResults(db)).filter((r) => r.date <= today).slice(0, 3),
       quickLinks: (await getPublicSections("home", db)).filter((s) => s.links.length > 0),
+      classroom: (await getPublicSections("resources", db)).find((s) => s.key === CLASSROOM_KEY && s.links.length > 0) ?? null,
       firstMeet: (await getPublicSections("learn", db)).find((s) => s.key === "first-meet") ?? null,
     };
   });
@@ -50,7 +55,7 @@ export default async function HomePage() {
   ]
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
     .slice(0, MAX_NEWS);
-  const week = joinHolidays(events.filter((e) => e.date <= addDays(today, 6)), (d) => addDays(d, 1));
+  const week = joinHolidays(events.filter((e) => e.date <= addDays(today, 6)).map((e) => asCard(e, curriculum)), (d) => addDays(d, 1));
 
   return (
     <div className="space-y-6">
@@ -68,12 +73,12 @@ export default async function HomePage() {
       ))}
       {closedToday ? <p className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-base font-semibold text-slate-800">Today: {displayTitle(closedToday)}</p> : null}
 
-      {next ? <NextUp event={next} today={today} /> : null}
+      {next ? <NextUp event={next} today={today} plan={toExercises(next.blocks, curriculum).filter((e) => e.name)} /> : null}
       {alsoToday.length ? (
         <ul className="space-y-2" aria-label="Also today">
           {alsoToday.map((e) => (
             <li key={e.id}>
-              <ScheduleRow event={e} today={today} />
+              <ScheduleRow event={asCard(e, curriculum)} today={today} />
             </li>
           ))}
         </ul>
@@ -169,10 +174,17 @@ export default async function HomePage() {
               </HubButton>
             </section>
           ) : null}
-          {quickLinks.length ? (
+          {classroom || quickLinks.length ? (
             <section aria-labelledby="links-heading" className="space-y-2">
               <SectionTitle id="links-heading">Quick links</SectionTitle>
               <ul className="grid grid-cols-2 gap-2">
+                {classroom ? (
+                  <li className="col-span-2 flex">
+                    <HubButton href={classroom.links[0].url} variant="primary" className="w-full">
+                      {classroom.title}
+                    </HubButton>
+                  </li>
+                ) : null}
                 {quickLinks.map((s) => (
                   <li key={s.key} className="flex">
                     <HubButton href={s.links[0].url} className="w-full">

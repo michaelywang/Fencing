@@ -51,6 +51,7 @@ const copyDetails = (d: DrillDetails): DrillDetails => ({
   rest: d.rest,
   links: d.links.map((l) => ({ ...l })),
   summary: d.summary ?? "",
+  repsNote: d.repsNote ?? "",
   diagram: d.diagram ?? "",
   imageId: d.imageId ?? null,
   themeId: d.themeId ?? null,
@@ -91,17 +92,6 @@ export function blockFromDrill(
   };
 }
 
-/** Replace a block's drill content with a (newer) library version, keeping time slot, scope and assignments. */
-export function refreshBlockFromDrill(block: Block, drill: LibraryDrill, opts: { now?: string } = {}): Block {
-  return {
-    ...block,
-    title: drill.title,
-    category: drill.category,
-    source: { drillId: drill.id, version: drill.version, copiedAt: opts.now ?? new Date().toISOString(), title: drill.title },
-    ...copyDetails(drill.details),
-  };
-}
-
 /**
  * Data for "Save as library drill". Private block notes are NOT copied unless
  * explicitly requested, and even then they go to the library's coach-only notes.
@@ -112,15 +102,11 @@ export function drillInputFromBlock(block: Block, opts: { includePrivateNotes?: 
     weapons: block.scope === "shared" ? [] : [...block.weapons],
     skills: [] as string[],
     level: "all" as DrillLevel,
-    durationMin: block.duration,
+    durationMin: null,
     equipment: [...block.equipment],
     tags: [] as string[],
     category: block.category,
     details: copyDetails(block),
     coachNotes: opts.includePrivateNotes ? block.privateNotes : "",
   };
-}
-
-export function drillAppliesTo(drill: Pick<LibraryDrill, "weapons">, weapon: Weapon): boolean {
-  return drill.weapons.length === 0 || drill.weapons.includes(weapon);
 }
